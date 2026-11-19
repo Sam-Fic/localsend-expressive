@@ -4,7 +4,6 @@ import com.composables.icons.materialsymbols.outlined.*
 import com.composables.icons.materialsymbols.outlinedfilled.*
 
 import androidx.compose.ui.draw.alpha
-import androidx.compose.animation.VectorConverter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -14,7 +13,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateValueAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -23,10 +21,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -72,22 +72,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -97,7 +91,6 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -153,6 +146,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -179,6 +173,7 @@ import dev.kurokawa.localsend.expressive.app.OutboxJob
 import dev.kurokawa.localsend.expressive.app.TransferStatus
 import dev.kurokawa.localsend.expressive.discovery.DiscoveredDevice
 import dev.kurokawa.localsend.expressive.platform.AppIcon
+import dev.kurokawa.localsend.expressive.platform.LsexNavigationEventHost
 import dev.kurokawa.localsend.expressive.platform.ConnectivityController
 import dev.kurokawa.localsend.expressive.platform.InstalledApp
 import dev.kurokawa.localsend.expressive.platform.PickedFile
@@ -186,6 +181,8 @@ import dev.kurokawa.localsend.expressive.platform.QrScannerView
 import dev.kurokawa.localsend.expressive.platform.installPackage
 import dev.kurokawa.localsend.expressive.platform.stageAppBundle
 import dev.kurokawa.localsend.expressive.platform.installerSupported
+import dev.kurokawa.localsend.expressive.platform.SyncSystemBars
+import dev.kurokawa.localsend.expressive.platform.SyncSystemBarsAppearance
 import dev.kurokawa.localsend.expressive.platform.fullScreenDialogProperties
 import dev.kurokawa.localsend.expressive.platform.isInstallablePackage
 import dev.kurokawa.localsend.expressive.platform.joinWifiNetwork
@@ -232,9 +229,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.graphics.shapes.Morph
 import dev.kurokawa.localsend.expressive.platform.hotspotConfigEditable
 import dev.kurokawa.localsend.expressive.theme.DarkScheme
+import dev.kurokawa.localsend.expressive.theme.LsexCornerCard
+import dev.kurokawa.localsend.expressive.theme.LsexCornerSegment
+import dev.kurokawa.localsend.expressive.theme.LsexCornerSeam
+import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
 import dev.kurokawa.localsend.expressive.theme.wordmarkFamily
 import dev.kurokawa.localsend.expressive.theme.wordmarkItalicFamily
 import dev.kurokawa.localsend.expressive.theme.LightScheme
@@ -247,6 +249,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -256,6 +259,9 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -284,7 +290,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
@@ -293,6 +298,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.window.Dialog
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import androidx.compose.ui.window.DialogProperties
 import dev.kurokawa.localsend.expressive.platform.ConnectivityPrefs
 import dev.kurokawa.localsend.expressive.platform.updateConnectivityPrefs
@@ -329,20 +338,25 @@ fun AppRoot(controller: LocalSendController, onReady: () -> Unit = {}) {
     // start() is idempotent; the engine lives for the app's lifetime.
     LaunchedEffect(controller) { controller.start() }
     val settings by controller.settings.collectAsState()
-    LocalSendExpressiveTheme(settings) {
-        CompositionLocalProvider(LocalStrings provides stringsFor(settings.language)) {
-            var showSplash by rememberSaveable { mutableStateOf(true) }
-            AppScaffold(controller, settings)
-            // ONE splash per platform (v0.10.0, Ernest's verdict on
-            // the v0.9.0 double splash): Android shows ONLY its system
-            // splash (animated icon, dynamic-colored since v0.10.0) —
-            // the Compose overlay is desktop-only, where there is no
-            // system splash. v0.8.0 behaved exactly like this and he
-            // liked that splash.
-            if (showSplash && settings.enableAnimations && !platformHasSystemSplash()) {
-                SplashOverlay { showSplash = false }
+    // The back-event source has to sit ABOVE every NavDisplay: MiUIX looks
+    // its dispatcher up in the composition, and without one the back handler
+    // is never registered (system back then closes the app from any subpage).
+    LsexNavigationEventHost {
+        LocalSendExpressiveTheme(settings) {
+            CompositionLocalProvider(LocalStrings provides stringsFor(settings.language)) {
+                var showSplash by rememberSaveable { mutableStateOf(true) }
+                AppScaffold(controller, settings)
+                // ONE splash per platform (v0.10.0, Ernest's verdict on
+                // the v0.9.0 double splash): Android shows ONLY its system
+                // splash (animated icon, dynamic-colored since v0.10.0) —
+                // the Compose overlay is desktop-only, where there is no
+                // system splash. v0.8.0 behaved exactly like this and he
+                // liked that splash.
+                if (showSplash && settings.enableAnimations && !platformHasSystemSplash()) {
+                    SplashOverlay { showSplash = false }
+                }
+                LaunchedEffect(Unit) { onReady() }
             }
-            LaunchedEffect(Unit) { onReady() }
         }
     }
 }
@@ -368,7 +382,11 @@ internal fun LsexWordmark(modifier: Modifier = Modifier) {
                 ),
             ) { append("Ex") }
         },
-        style = MaterialTheme.typography.headlineMedium.copy(
+        // headlineSmall, the same style [LsexPageTitle] uses: the wordmark is
+        // the title of the two main pages, and it used to sit one step larger
+        // than every other page's title, so the header changed height as you
+        // moved between tabs.
+        style = MaterialTheme.typography.headlineSmall.copy(
             fontFamily = wordmarkFamily(),
         ),
         modifier = modifier,
@@ -384,6 +402,13 @@ internal fun LsexWordmark(modifier: Modifier = Modifier) {
  * chosen theme colors carry the whole splash. The wordmark fades in
  * at the bottom. Hardened: the completion callback fires from a
  * finally block, so no animation failure can trap the user here.
+ *
+ * The two spring constants below are a DELIBERATE exception to the
+ * "animation timing comes from the official motion scheme" rule: the
+ * logo's bounce-in is brand motion, not a state transition, and the
+ * two damping ratios (0.55 spin / 0.42 scale) were tuned to the
+ * artwork. Do not swap them for `motionScheme.defaultSpatialSpec()`
+ * without checking the splash against the reference video.
  */
 @Composable
 internal fun SplashOverlay(onDone: () -> Unit) {
@@ -446,6 +471,26 @@ internal fun SplashOverlay(onDone: () -> Unit) {
 /** MD3's emphasized easing, cubic-bezier(0.2, 0, 0, 1). */
 private val LsexEmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
+/**
+ * The colour of the surface a tab's content is drawn on.
+ *
+ * Phones draw content edge-to-edge on the app background; the wide
+ * layout puts it on a 28dp sheet (`surfaceContainerLowest`). A page that
+ * has to paint ITSELF — every page of the Settings navigation stack,
+ * because MiUIX slides the incoming page over the outgoing one and needs
+ * something opaque to slide — reads this instead of hardcoding
+ * `colorScheme.background`, which would turn the Settings tab into a
+ * differently coloured sheet on tablets.
+ */
+internal val LocalPageBackground = staticCompositionLocalOf<Color> { Color.Unspecified }
+
+/** [LocalPageBackground] with a sane fallback for hosts that do not provide it. */
+@Composable
+private fun pageBackground(): Color {
+    val declared = LocalPageBackground.current
+    return if (declared.isSpecified) declared else MaterialTheme.colorScheme.background
+}
+
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun AppScaffold(
@@ -487,7 +532,16 @@ internal fun AppScaffold(
     var staged by remember { mutableStateOf<List<StagedItem>>(emptyList()) }
     var selectedFingerprints by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
     var showIpDialog by remember { mutableStateOf(false) }
-    var showLinkPage by remember { mutableStateOf(false) }
+    // Pages that cover the tabbed root are ROUTES, not booleans: MiUIX's
+    // NavDisplay drives their transition and the system back button pops
+    // them (see AppRoute). Pushing the same route twice is rejected by the
+    // runtime (duplicate contentKey), so the add is guarded.
+    val rootStack = rememberNavBackStack<AppRoute>(AppRoute.Root)
+    fun openRoute(route: AppRoute) {
+        if (rootStack.lastOrNull() != route) rootStack.add(route)
+    }
+    /** Which tab the content picker opens on; null while it is closed. */
+    var pickerTab by remember { mutableStateOf<ContentTab?>(null) }
     var showTransfers by remember { mutableStateOf(false) }
     /** Per-device transfer sheet target (identityKey to alias); null = unified. */
     var sheetDevice by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -536,24 +590,103 @@ internal fun AppScaffold(
     // Hoisted so the Settings page keeps its scroll position when
     // the pager disposes and recreates it across tab switches.
     val settingsListState = rememberLazyListState()
+    // How deep the Settings page stack currently is (reported by
+    // SettingsScreen). The pager below is a horizontal scrollable, and
+    // MiUIX's back gesture yields to any descendant that consumes the
+    // drag first (it watches movement on the Final pass, after children
+    // had the Main pass). Inside a freely swipeable pager that means the
+    // edge-swipe back could never engage — the pager flipped tabs
+    // instead. The pager gives up horizontal drags while a subpage is
+    // open; the tab bar still switches tabs, and the swipe goes to the
+    // navigation runtime.
+    var settingsStackDepth by remember { mutableIntStateOf(1) }
     val pagerState = rememberPagerState(initialPage = tab.ordinal) {
         MainTab.entries.size
     }
+    val pagerScrollEnabled = rootStack.size <= 1 && !(
+        pagerState.currentPage == MainTab.Settings.ordinal &&
+            settingsStackDepth > 1
+        )
+    // A tab tap can travel more than one page — Home to Settings is 0 -> 2.
+    // While that animation runs the pager reports the pages it crosses as
+    // `currentPage`/`settledPage`, and `isScrollInProgress` is not a reliable
+    // "this is mine" flag either: it drops to false between the internal
+    // settle steps of a multi-page scroll. The old write-back then read the
+    // MIDDLE page as a user selection, put it in `tab`, cancelled the scroll
+    // and left the user on the second tab. `pendingTab` is that missing
+    // ownership marker: while it is set, no pager value may change `tab`, and
+    // it is cleared only once the pager has actually arrived.
+    var pendingTab by remember { mutableStateOf<MainTab?>(null) }
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
-            val newTab = MainTab.entries[page]
-            if (newTab != tab) tab = newTab
-        }
+        // A swipe becomes the selection only once the pager has come to rest,
+        // so a half-swipe that springs back does not change tabs on the way.
+        snapshotFlow { pagerState.isScrollInProgress to pagerState.settledPage }
+            .collect { (scrolling, page) ->
+                val pending = pendingTab
+                when {
+                    // Own scroll still in flight (or interrupted mid-way by a
+                    // newer tap that replaced the marker): leave `tab` alone.
+                    pending != null ->
+                        if (!scrolling && page == pending.ordinal) pendingTab = null
+                    !scrolling -> {
+                        val newTab = MainTab.entries[page]
+                        if (newTab != tab) tab = newTab
+                        // Leaving the Settings page retires its depth
+                        // report: a share intent or the QS tile can move
+                        // the pager while a subpage is open, and the pager
+                        // disposes SettingsScreen — nothing else would
+                        // reset the depth, and the floating bar would stay
+                        // collapsed on the other tabs. Coming back,
+                        // SettingsScreen re-fires the report from its
+                        // (persisted) back stack.
+                        if (newTab != MainTab.Settings && settingsStackDepth > 1) {
+                            settingsStackDepth = 1
+                        }
+                    }
+                }
+            }
     }
     LaunchedEffect(tab) {
-        if (pagerState.currentPage != tab.ordinal &&
-            pagerState.targetPage != tab.ordinal
-        ) {
-            pagerState.animateScrollToPage(
-                tab.ordinal,
-                animationSpec = tween(340, easing = LsexEmphasizedEasing),
-            )
+        val target = tab.ordinal
+        // `settledPage`, never `currentPage`: `currentPage` is the page the
+        // pager is heading for, and after a multi-step scroll it can already
+        // read the NEXT tab while the pager is still resting on this one. An
+        // early return on that value skipped the scroll, and the collector
+        // then wrote the resting page straight back into `tab` — which is
+        // exactly what a dead tab tap looked like.
+        if (pagerState.settledPage == target) {
+            // Already there — this `tab` came FROM the pager (a swipe), so
+            // there is no scroll to own and nothing to wait for.
+            if (pendingTab == tab) pendingTab = null
+            return@LaunchedEffect
         }
+        pendingTab = tab
+        // Walk one page at a time and keep walking until the pager reports
+        // the target. A single `animateScrollToPage(2)` from page 0 does
+        // not survive the trip: the pager's own settle takes the scroll
+        // mutex part-way and cancels the caller, which parked a Home ->
+        // Settings tap on Send. Stepping is never more than one page from
+        // where the pager actually is, and a step that gets cancelled is
+        // simply retried from the page it did reach.
+        var guard = 0
+        while (isActive && pagerState.settledPage != target && guard++ < 12) {
+            val from = pagerState.settledPage
+            val step = if (from < target) from + 1 else from - 1
+            try {
+                pagerState.animateScrollToPage(
+                    step,
+                    animationSpec = tween(170, easing = LsexEmphasizedEasing),
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // The scope being gone means the effect was replaced by a
+                // newer tab, which owns `pendingTab` from here on — leave
+                // the marker alone so the pager cannot rewrite `tab` on its
+                // way out. Otherwise the scroll itself was pre-empted; the
+                // loop retries from wherever the pager stopped.
+                if (!isActive) throw e
+            }
+        }
+        if (pendingTab == tab) pendingTab = null
     }
 
     // A root Surface, not just a background paint: the Surface is what
@@ -565,12 +698,40 @@ internal fun AppScaffold(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier.fillMaxSize(),
     ) {
+    // The page background of the OUTER stack. A wide window paints its tab
+    // sheet `surfaceContainerLowest` INSIDE the root page; the pages that
+    // cover it (link sharing, the picker) are full-screen and sit on the
+    // plain background, so this is the value the covering routes inherit.
+    CompositionLocalProvider(
+        LocalPageBackground provides MaterialTheme.colorScheme.background,
+    ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
+        // One stack for the tabbed root and every page that covers it, so
+        // they all share ONE transition, one back handler and one edge
+        // swipe. The Settings stack is a separate NavDisplay nested inside
+        // the root page: MiUIX scopes back handlers per entry, so the two
+        // stacks arbitrate correctly (the inner one wins while it is open,
+        // the outer one takes over once it is back at its root).
+        val rootBackground = pageBackground()
+        val rootCornerRadius = rememberNavSystemCornerRadius()
+        val rootEffects = remember(rootCornerRadius, rootBackground) {
+            NavDisplayEffects(
+                cornerClipRadius = rootCornerRadius,
+                backdropColor = rootBackground,
+            )
+        }
+        NavDisplay(
+            backStack = rootStack,
+            modifier = Modifier.fillMaxSize(),
+            effects = rootEffects,
+        ) {
+        entry<AppRoute.Root>(swipeDismiss = NavSwipeDirection.None) {
         val content: @Composable () -> Unit = {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = pagerScrollEnabled,
             ) { page ->
                 when (MainTab.entries[page]) {
                 MainTab.Home -> HomeScreen(
@@ -578,7 +739,7 @@ internal fun AppScaffold(
                     settings = settings,
                     local = local,
                     connectivity = connectivity,
-                    onReceiveViaLink = { showLinkPage = true },
+                    onReceiveViaLink = { openRoute(AppRoute.LinkShare) },
                     onGoToShare = { tab = MainTab.Share },
                 )
                 MainTab.Share -> ShareScreen(
@@ -602,10 +763,19 @@ internal fun AppScaffold(
                         if (!settings.downloadApi) {
                             controller.updateSettings(settings.copy(downloadApi = true))
                         }
-                        showLinkPage = true
+                        openRoute(AppRoute.LinkShare)
+                    },
+                    onOpenPicker = { initial ->
+                        pickerTab = initial
+                        openRoute(AppRoute.Picker)
                     },
                 )
-                MainTab.Settings -> SettingsScreen(controller, settings, settingsListState)
+                MainTab.Settings -> SettingsScreen(
+                    controller = controller,
+                    settings = settings,
+                    listState = settingsListState,
+                    onStackDepthChange = { settingsStackDepth = it },
+                )
                 }
             }
         }
@@ -616,7 +786,17 @@ internal fun AppScaffold(
             // transparent now), the content as one large rounded
             // sheet, the transfer pill inside the sheet's
             // bottom-end corner.
-            Row(Modifier.fillMaxSize()) {
+            // The whole wide layout clears the top inset as one block: the
+            // rail and the sheet are siblings here, and neither of them used
+            // to be inset at all, so on a tablet the sheet slid under the
+            // clock and the rail under the status bar.
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+                    ),
+            ) {
                 Column(
                     Modifier
                         .width(96.dp)
@@ -639,11 +819,16 @@ internal fun AppScaffold(
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().padding(16.dp)) {
                     Surface(
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(LsexCornerCard),
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        content()
+                        CompositionLocalProvider(
+                            LocalPageBackground provides
+                                MaterialTheme.colorScheme.surfaceContainerLowest,
+                        ) {
+                            content()
+                        }
                     }
                     GlobalTransferPillHost(
                         controller = controller,
@@ -662,13 +847,20 @@ internal fun AppScaffold(
                 }
             }
         } else {
-            // Phones: content edge-to-edge, but never under the status bar
-            // (v0.6.0 forgot the inset and the header overlapped the clock).
+            // Phones: content edge-to-edge, all the way to y = 0.
+            //
+            // The top inset is NOT applied here any more — each page's
+            // pinned band takes it (LsexPinnedTopBar). Reserving it at the
+            // root meant the strip above the title was painted by the page
+            // underneath, so as soon as the band tinted itself for the
+            // scrolled state the status bar area kept the plain page colour
+            // and a hard seam ran across it, under the clock. The band
+            // painting its own strip is what makes the bar read as one
+            // surface with the system bar. Every screen in this pager
+            // starts with a pinned band, so nothing is left uncovered.
             Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.statusBars),
+                CompositionLocalProvider(
+                    LocalPageBackground provides MaterialTheme.colorScheme.background,
                 ) {
                     content()
                 }
@@ -713,16 +905,74 @@ internal fun AppScaffold(
                     // the selected destination is a pill carrying its
                     // filled icon + Medium label; the others are
                     // plain Regular labels.
-                    LsexFloatingNavBar(
-                        tab = tab,
-                        sendLabel = strings.send,
-                        settingsLabel = strings.settings,
-                        onSelect = { tab = it },
-                        modifier = Modifier.onSizeChanged { navWidthPx = it.width },
-                    )
+                    //
+                    // It collapses while a Settings subpage is open
+                    // (Ernest, 2026-11-18): a subpage owns the whole
+                    // screen — its back arrow / edge swipe returns, and
+                    // the bar rises again at the stack root. Same voice
+                    // as the transfer pill above: the bouncy spring for
+                    // the size, the 160ms fade for alpha. Shrinking
+                    // (not just sliding out) is what lets the pill glide
+                    // down with the bar instead of jumping when the
+                    // space goes away; both edges stay pinned to the
+                    // bottom so the bar reads as sinking away and
+                    // growing back out of the bottom edge.
+                    AnimatedVisibility(
+                        visible = settingsStackDepth <= 1,
+                        enter = expandVertically(
+                            animationSpec = bouncySizeSpring(),
+                        ) + fadeIn(tween(160)),
+                        exit = shrinkVertically(
+                            animationSpec = bouncySizeSpring(),
+                        ) + fadeOut(tween(160)),
+                    ) {
+                        LsexFloatingNavBar(
+                            tab = tab,
+                            sendLabel = strings.send,
+                            settingsLabel = strings.settings,
+                            onSelect = { tab = it },
+                            modifier = Modifier.onSizeChanged { navWidthPx = it.width },
+                        )
+                    }
                 }
             }
         }
+        }
+
+        // ── Pages that cover the root ────────────────────────────────
+        //
+        // Both are full pages of the same stack now, so they slide in with
+        // the navigation runtime's transition and the system back button
+        // pops them. They used to be dialogs with hand-written slide
+        // animations, which is why their motion never matched Settings and
+        // why their back handling was whatever each dialog wired up.
+        entry<AppRoute.LinkShare> {
+            LinkPage(
+                controller = controller,
+                settings = settings,
+                local = local,
+                localIp = localIp,
+                onBack = { rootStack.removeLastOrNull() },
+            )
+        }
+        entry<AppRoute.Picker> {
+            PickerScreen(
+                initialTab = pickerTab ?: ContentTab.Files,
+                controller = controller,
+                settings = settings,
+                stagedIds = staged.stagedIds(),
+                onToggleFile = { staged = staged.togglingFile(it) },
+                onToggleFolder = { staged = staged.togglingFolder(it) },
+                onStageFile = { staged = staged.togglingFile(it) },
+                stagedCount = staged.size,
+                onDismiss = {
+                    pickerTab = null
+                    rootStack.removeLastOrNull()
+                },
+            )
+        }
+    }
+    }
     }
 
     }
@@ -748,7 +998,7 @@ internal fun AppScaffold(
                 )
             },
             confirmButton = {
-                Button(onClick = { controller.answerWebDownload(request.id, true) }) {
+                LsexButton(onClick = { controller.answerWebDownload(request.id, true) }) {
                     Text(strings.accept)
                 }
             },
@@ -781,7 +1031,7 @@ internal fun AppScaffold(
                 }
             },
             confirmButton = {
-                Button(
+                LsexButton(
                     onClick = {
                         textClipboard.setText(AnnotatedString(message.text))
                         controller.dismissIncomingText()
@@ -809,15 +1059,6 @@ internal fun AppScaffold(
             },
         )
     }
-    if (showLinkPage) {
-        LinkPage(
-            controller = controller,
-            settings = settings,
-            local = local,
-            localIp = localIp,
-            onDismiss = { showLinkPage = false },
-        )
-    }
     if (showTransfers) {
         TransferSheet(
             controller = controller,
@@ -842,6 +1083,40 @@ private fun stagedFiles(staged: List<StagedItem>): List<PickedFile> =
     staged.mapNotNull { (it as? StagedItem.FileItem)?.file }
 
 /**
+ * The identity of every staged item, so the picker can show what is already
+ * in the tray. Files are keyed by their platform handle, folders by browser
+ * id, text carries no identity.
+ */
+private fun List<StagedItem>.stagedIds(): Set<String> = mapNotNull { item ->
+    when (item) {
+        is StagedItem.FileItem -> "file:${item.file.handle}"
+        is StagedItem.FolderItem -> item.folder.id
+        is StagedItem.TextItem -> null
+    }
+}.toSet()
+
+/**
+ * Add / remove one file. Pure so the Share page and the picker page — which
+ * live in different compositions now — apply the SAME rule to the same list.
+ */
+private fun List<StagedItem>.togglingFile(file: PickedFile): List<StagedItem> {
+    val id = "file:${file.handle}"
+    return if (id in stagedIds()) {
+        filterNot { it is StagedItem.FileItem && "file:${it.file.handle}" == id }
+    } else {
+        this + StagedItem.FileItem(file)
+    }
+}
+
+/** Add / remove one folder. See [togglingFile]. */
+private fun List<StagedItem>.togglingFolder(folder: BrowserItem): List<StagedItem> =
+    if (folder.id in stagedIds()) {
+        filterNot { it is StagedItem.FolderItem && it.folder.id == folder.id }
+    } else {
+        this + StagedItem.FolderItem(folder)
+    }
+
+/**
  * One destination inside the floating pill. Ernest's icon rule: outlined
  * at rest, animating to filled when selected (the FILL axis of Material
  * Symbols, crossfaded here).
@@ -859,19 +1134,18 @@ private fun PillNavItem(
         animationSpec = tween(250),
         label = "navFill",
     )
-    val indicator by androidx.compose.animation.core.animateValueAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            Color.Transparent
-        },
-        typeConverter = Color.VectorConverter(androidx.compose.ui.graphics.colorspace.ColorSpaces.Srgb),
-        animationSpec = tween(250),
-        label = "navIndicator",
+    // The indicator rides the SAME progress as the icon fill —
+    // `animateValueAsState` (compose 1.13.0-alpha01) freezes at its
+    // first composition value, so a pill that started transparent
+    // never lit up when its tab became the selected one.
+    val indicator = lerp(
+        Color.Transparent,
+        MaterialTheme.colorScheme.secondaryContainer,
+        fill,
     )
     Column(
         Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(LsexCornerSegment))
             .clickable { onClick() }
             .padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -942,10 +1216,10 @@ private fun LsexNavToolbarItem(
     val scheme = MaterialTheme.colorScheme
     val fraction by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.85f,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        // A selection cross-fade is an "effects" motion: the official
+        // effects spec is critically damped, so the pill fades in
+        // without the slight overshoot a hand-picked spring would add.
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "navItemSelectedFraction",
     )
     val f = fraction.coerceIn(0f, 1f)
@@ -1008,6 +1282,14 @@ private fun LsexFloatingNavBar(
     HorizontalFloatingToolbar(
         expanded = true,
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+        // The library's default shadow elevation is Level0 — a flat pill
+        // (the token is still a TODO upstream). The transfer pill above
+        // casts a 6dp shadow though, so the two read as different
+        // families stacked on each other; the bar casts the same 6dp and
+        // the column reads as one floating unit. `collapsed` matches so
+        // the TalkBack force-collapse doesn't flatten it mid-state.
+        expandedShadowElevation = 6.dp,
+        collapsedShadowElevation = 6.dp,
         modifier = modifier,
     ) {
         Spacer(Modifier.width(4.dp))
@@ -1127,10 +1409,15 @@ private fun ConnectedChoiceGroup(
     compactLabels: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
-    ButtonGroup(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
+    // Material 3 1.13 turned ButtonGroup into a declarative scope
+    // (`toggleableItem`/`customItem`) that no longer accepts arbitrary
+    // children — and with them the per-segment colors this row needs to
+    // stay readable. The group is therefore assembled by hand, exactly
+    // like QuickSaveConnectedGroup in Expressive.kt: same connected
+    // shapes, same ConnectedSpaceBetween seam, same weights.
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(
+        ButtonGroupDefaults.ConnectedSpaceBetween,
+    )) {
         options.forEachIndexed { index, (icon, label) ->
             ToggleButton(
                 checked = selectedIndex == index,
@@ -1140,7 +1427,7 @@ private fun ConnectedChoiceGroup(
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = ToggleButtonDefaults.toggleButtonColors(
+                colors = ToggleButtonDefaults.colors(
                     checkedContainerColor = MaterialTheme.colorScheme.primary,
                     checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1204,12 +1491,23 @@ internal fun HomeScreen(
         }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 140.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item { LsexWordmark() }
+    // The wordmark is this page's title band: pinned above the list
+    // rather than riding in it, so it holds its place while the page
+    // scrolls and only raises a hairline once content moves under it.
+    val pageListState = rememberLazyListState()
+    Column(Modifier.fillMaxSize()) {
+        LsexPageHeader(
+            scrolled = pageListState.canScrollBackward,
+            containerColor = pageBackground(),
+        ) { LsexWordmark() }
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            state = pageListState,
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
 
         // ── Your device ──
         item {
@@ -1218,7 +1516,7 @@ internal fun HomeScreen(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = onReceiveViaLink) {
+                LsexOutlinedButton(onClick = onReceiveViaLink) {
                     Icon(MaterialSymbols.Outlined.Link, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(strings.receiveViaLink)
@@ -1227,7 +1525,7 @@ internal fun HomeScreen(
         }
         item {
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = RoundedCornerShape(LsexCornerCard),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1274,12 +1572,20 @@ internal fun HomeScreen(
         }
         item {
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = RoundedCornerShape(LsexCornerCard),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                // Buttons and toggle segments keep a 48dp touch target and
+                // centre their 40dp container in it, so the visible shape
+                // sits 4dp further from the edge than the layout does. With
+                // 16dp horizontally and 12dp vertically the *visible* inset
+                // is 16dp on every side, which lets the group's 20dp corner
+                // share its center with the card's 36dp corner (16 + 20 =
+                // 36) — radii and heights stay untouched.
                 Column(
-                    Modifier.animateContentSize(bouncySizeSpring()).padding(16.dp),
+                    Modifier.animateContentSize(bouncySizeSpring())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     ConnectedChoiceGroup(
@@ -1350,7 +1656,7 @@ internal fun HomeScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Button(onClick = { connectivity.toggleWifi() }) {
+                                LsexButton(onClick = { connectivity.toggleWifi() }) {
                                     Text(if (connState.wifiEnabled == true) "Settings" else "Turn on")
                                 }
                             }
@@ -1359,14 +1665,14 @@ internal fun HomeScreen(
                                 // listing — the whole status area is one
                                 // full-width Wi-Fi button; the QR scanner
                                 // below stays.
-                                Button(
+                                LsexButton(
                                     onClick = { connectivity.toggleWifi() },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(if (connState.wifiEnabled == true) "Settings" else "Turn on")
                                 }
                             }
-                            OutlinedButton(
+                            LsexOutlinedButton(
                                 onClick = { showScanner = true },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -1393,11 +1699,11 @@ internal fun HomeScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                     if (connState.wifiPermissionMissing) {
-                                        Button(onClick = { connectivity.scanWifiNetworks() }) {
+                                        LsexButton(onClick = { connectivity.scanWifiNetworks() }) {
                                             Text(strings.grant)
                                         }
                                     } else {
-                                        IconButton(onClick = { connectivity.scanWifiNetworks() }) {
+                                        LsexIconButton(onClick = { connectivity.scanWifiNetworks() }) {
                                             Icon(
                                                 MaterialSymbols.Outlined.Refresh,
                                                 contentDescription = strings.scanForNetworks,
@@ -1412,7 +1718,7 @@ internal fun HomeScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    IconButton(onClick = { connectivity.scanWifiNetworks() }) {
+                                    LsexIconButton(onClick = { connectivity.scanWifiNetworks() }) {
                                         Icon(
                                             MaterialSymbols.Outlined.Refresh,
                                             contentDescription = strings.scanAgain,
@@ -1467,7 +1773,7 @@ internal fun HomeScreen(
                                                 color = MaterialTheme.colorScheme.primary,
                                             )
                                         } else {
-                                            Button(onClick = {
+                                            LsexButton(onClick = {
                                                 if (network.secured) {
                                                     joinTarget = network
                                                 } else {
@@ -1497,11 +1803,11 @@ internal fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
+                                    LsexButton(
                                         onClick = { connectivity.toggleHotspot() },
                                         modifier = Modifier.weight(1f),
                                     ) { Text(strings.startHotspot) }
-                                    OutlinedButton(onClick = { connSettingsKind = "hotspot" }) {
+                                    LsexOutlinedButton(onClick = { connSettingsKind = "hotspot" }) {
                                         Icon(MaterialSymbols.Outlined.Settings, contentDescription = strings.hotspotSettings)
                                     }
                                 }
@@ -1511,7 +1817,7 @@ internal fun HomeScreen(
                                         style = MaterialTheme.typography.titleMedium,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    IconButton(onClick = { connSettingsKind = "hotspot" }) {
+                                    LsexIconButton(onClick = { connSettingsKind = "hotspot" }) {
                                         Icon(MaterialSymbols.Outlined.Settings, contentDescription = strings.hotspotSettings)
                                     }
                                 }
@@ -1522,7 +1828,7 @@ internal fun HomeScreen(
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     QrCode(wifiQrPayload(hotspot.ssid, hotspot.password))
                                 }
-                                OutlinedButton(
+                                LsexOutlinedButton(
                                     onClick = { connectivity.toggleHotspot() },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text(strings.stopHotspot) }
@@ -1559,11 +1865,11 @@ internal fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
+                                    LsexButton(
                                         onClick = { connectivity.toggleWifiDirect() },
                                         modifier = Modifier.weight(1f),
                                     ) { Text(strings.startWifiDirect) }
-                                    OutlinedButton(onClick = { connSettingsKind = "p2p" }) {
+                                    LsexOutlinedButton(onClick = { connSettingsKind = "p2p" }) {
                                         Icon(MaterialSymbols.Outlined.Settings, contentDescription = strings.wifiDirectSettings)
                                     }
                                 }
@@ -1573,7 +1879,7 @@ internal fun HomeScreen(
                                         style = MaterialTheme.typography.titleMedium,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    IconButton(onClick = { connSettingsKind = "p2p" }) {
+                                    LsexIconButton(onClick = { connSettingsKind = "p2p" }) {
                                         Icon(MaterialSymbols.Outlined.Settings, contentDescription = strings.wifiDirectSettings)
                                     }
                                 }
@@ -1584,7 +1890,7 @@ internal fun HomeScreen(
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     QrCode(wifiQrPayload(direct.ssid, direct.password))
                                 }
-                                OutlinedButton(
+                                LsexOutlinedButton(
                                     onClick = { connectivity.toggleWifiDirect() },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text(strings.stopWifiDirect) }
@@ -1613,8 +1919,14 @@ internal fun HomeScreen(
         // remaining tiles with 3dp seams. (Earlier sin: the whole
         // group nested inside an extra card, which flattened it.)
         item {
+            // No `animateContentSize` here: the rows live inside
+            // [LsexExpandableSection], which already animates the height
+            // on its own spec. A second content-size animation on the
+            // parent chased a child that was itself changing every
+            // frame, so the section opened with a lagging, doubled
+            // spring and the seams around the hidden rows breathed on
+            // the way in.
             Column(
-                modifier = Modifier.animateContentSize(bouncySizeSpring()),
                 verticalArrangement =
                     Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
@@ -1655,7 +1967,10 @@ internal fun HomeScreen(
                 ) {
                     Text(strings.historyLabel)
                 }
-                if (historyExpanded) {
+                // The section animates open and shut: the earlier
+                // plain `if (historyExpanded)` snapped the rows in
+                // and out with no transition at all.
+                LsexExpandableSection(expanded = historyExpanded) {
                     if (history.isEmpty()) {
                         if (!settings.tourSeen) {
                             // First-run tour placeholder (v0.12.4): a
@@ -1797,6 +2112,7 @@ internal fun HomeScreen(
                 )
             }
         }
+    }
     }
 
     connSettingsKind?.let { kind ->
@@ -2071,7 +2387,7 @@ private fun AppsBrowser(
                     },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
+                            LsexIconButton(onClick = { query = "" }) {
                                 Icon(MaterialSymbols.Outlined.Close, contentDescription = strings.clear)
                             }
                         }
@@ -2209,6 +2525,7 @@ private fun AudioFilter.matches(item: BrowserItem): Boolean {
 }
 
 /** Filter control mirroring [SortMenuButton], shared by Files + Music. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FilterMenuButton(
     options: List<String>,
@@ -2218,20 +2535,30 @@ private fun FilterMenuButton(
     val strings = LocalStrings.current
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
+        LsexIconButton(onClick = { open = true }) {
             Icon(MaterialSymbols.Outlined.Filter_alt, contentDescription = strings.filter)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEachIndexed { index, label ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    onClick = { onSelect(index); open = false },
-                    trailingIcon = {
-                        if (selectedIndex == index) {
-                            Icon(MaterialSymbols.Outlined.Check, contentDescription = null)
-                        }
-                    },
-                )
+        // The official MD3 Expressive popup: a rounded group bubble whose
+        // items carry the library's own corner geometry, so the press
+        // morphs the item's corners instead of just rippling.
+        LsexMenuPopup(
+            expanded = open,
+            onDismissRequest = { open = false },
+        ) {
+            LsexMenuGroup(selectable = true) {
+                options.forEachIndexed { index, label ->
+                    LsexMenuItem(
+                        text = label,
+                        onClick = { onSelect(index); open = false },
+                        index = index,
+                        count = options.size,
+                        trailingIcon = {
+                            if (selectedIndex == index) {
+                                Icon(MaterialSymbols.Outlined.Check, contentDescription = null)
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -2244,6 +2571,7 @@ private fun FilterMenuButton(
  * checkboxes — Reverse order, and (Files only) Only for this
  * folder. Checkbox rows keep the menu open.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SortMenuButton(
     state: SortState,
@@ -2253,62 +2581,77 @@ private fun SortMenuButton(
 ) {
     val strings = LocalStrings.current
     var open by remember { mutableStateOf(false) }
+    val hasFolderToggle = onlyThisFolder != null && onOnlyThisFolder != null
+    // One flat list of entries so the library can hand out the right
+    // corner geometry to each row (leading / middle / trailing).
+    val entryCount = BrowseSort.entries.size + 1 + (if (hasFolderToggle) 1 else 0)
     Box {
-        IconButton(onClick = { open = true }) {
+        LsexIconButton(onClick = { open = true }) {
             Icon(MaterialSymbols.Outlined.Sort, contentDescription = strings.sort)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            BrowseSort.entries.forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(mode.name) },
-                    onClick = {
-                        onState(
-                            if (mode == state.mode) {
-                                state.copy(ascending = !state.ascending)
-                            } else {
-                                SortState(mode, mode.defaultAscending)
-                            },
-                        )
-                        open = false
-                    },
-                    leadingIcon = {
-                        if (state.mode == mode) {
-                            Icon(
-                                if (state.ascending) {
-                                    MaterialSymbols.Outlined.Arrow_upward
+        LsexMenuPopup(
+            expanded = open,
+            onDismissRequest = { open = false },
+        ) {
+            LsexMenuGroup {
+                BrowseSort.entries.forEachIndexed { index, mode ->
+                    LsexMenuItem(
+                        text = mode.name,
+                        onClick = {
+                            onState(
+                                if (mode == state.mode) {
+                                    state.copy(ascending = !state.ascending)
                                 } else {
-                                    MaterialSymbols.Outlined.Arrow_downward
+                                    SortState(mode, mode.defaultAscending)
                                 },
-                                contentDescription = null,
                             )
-                        }
-                    },
-                    trailingIcon = {
-                        if (state.mode == mode) {
-                            Icon(MaterialSymbols.Outlined.Check, contentDescription = null)
-                        }
-                    },
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(strings.reverseOrder) },
-                onClick = { onState(state.copy(ascending = !state.ascending)) },
-                trailingIcon = {
-                    Checkbox(
-                        checked = state.ascending != state.mode.defaultAscending,
-                        onCheckedChange = null,
+                            open = false
+                        },
+                        index = index,
+                        count = entryCount,
+                        leadingIcon = {
+                            if (state.mode == mode) {
+                                Icon(
+                                    if (state.ascending) {
+                                        MaterialSymbols.Outlined.Arrow_upward
+                                    } else {
+                                        MaterialSymbols.Outlined.Arrow_downward
+                                    },
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        trailingIcon = {
+                            if (state.mode == mode) {
+                                Icon(MaterialSymbols.Outlined.Check, contentDescription = null)
+                            }
+                        },
                     )
-                },
-            )
-            if (onlyThisFolder != null && onOnlyThisFolder != null) {
-                DropdownMenuItem(
-                    text = { Text(strings.onlyForThisFolder) },
-                    onClick = { onOnlyThisFolder(!onlyThisFolder) },
+                }
+                LsexMenuDivider()
+                LsexMenuItem(
+                    text = strings.reverseOrder,
+                    onClick = { onState(state.copy(ascending = !state.ascending)) },
+                    index = BrowseSort.entries.size,
+                    count = entryCount,
                     trailingIcon = {
-                        Checkbox(checked = onlyThisFolder, onCheckedChange = null)
+                        Checkbox(
+                            checked = state.ascending != state.mode.defaultAscending,
+                            onCheckedChange = null,
+                        )
                     },
                 )
+                if (hasFolderToggle) {
+                    LsexMenuItem(
+                        text = strings.onlyForThisFolder,
+                        onClick = { onOnlyThisFolder(!onlyThisFolder) },
+                        index = BrowseSort.entries.size + 1,
+                        count = entryCount,
+                        trailingIcon = {
+                            Checkbox(checked = onlyThisFolder, onCheckedChange = null)
+                        },
+                    )
+                }
             }
         }
     }
@@ -2365,7 +2708,7 @@ internal fun AudioList(
                     },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
+                            LsexIconButton(onClick = { query = "" }) {
                                 Icon(
                                     MaterialSymbols.Outlined.Close,
                                     contentDescription = strings.clear,
@@ -2416,7 +2759,7 @@ internal fun AudioList(
                         BrowserThumbnail(
                             item,
                             Modifier.size(42.dp)
-                                .clip(RoundedCornerShape(12.dp)),
+                                .clip(RoundedCornerShape(ThumbnailCorner)),
                         )
                     },
                     supporting = { Text(formatSize(item.size)) },
@@ -2493,7 +2836,7 @@ private fun MediaBrowser(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { listView = !listView }) {
+                LsexIconButton(onClick = { listView = !listView }) {
                     Icon(
                         if (listView) {
                             MaterialSymbols.Outlined.Grid_view
@@ -2520,7 +2863,7 @@ private fun MediaBrowser(
                                 BrowserThumbnail(
                                     item,
                                     Modifier.size(42.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
+                                        .clip(RoundedCornerShape(ThumbnailCorner)),
                                 )
                             },
                             supporting = {
@@ -2533,7 +2876,7 @@ private fun MediaBrowser(
                             },
                             trailing = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { preview = item }) {
+                                    LsexIconButton(onClick = { preview = item }) {
                                         Icon(
                                             MaterialSymbols.Outlined.Open_in_full,
                                             contentDescription = strings.preview,
@@ -2565,7 +2908,7 @@ private fun MediaBrowser(
                         Box(
                             Modifier
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(LsexCornerCard))
                                 .combinedClickable(
                                     onClick = { onToggleItem(item) },
                                     onLongClick = { preview = item },
@@ -2583,7 +2926,7 @@ private fun MediaBrowser(
                                         .padding(6.dp)
                                         .size(26.dp),
                                 ) {
-                                    IconButton(onClick = { preview = item }) {
+                                    LsexIconButton(onClick = { preview = item }) {
                                         Icon(
                                             MaterialSymbols.Outlined.Open_in_full,
                                             contentDescription = strings.preview,
@@ -2680,6 +3023,9 @@ private fun FullscreenMediaPreview(
         onDismissRequest = dismiss,
         properties = fullScreenDialogProperties(),
     ) {
+        // This is a window of its own — the theme's own call does not reach
+        // it. The viewer is always black, so force light glyphs.
+        SyncSystemBarsAppearance(dark = true)
         AnimatedVisibility(
             visibleState = transition,
             enter = fadeIn(tween(200)) +
@@ -2708,7 +3054,7 @@ private fun FullscreenMediaPreview(
                         .align(Alignment.Center)
                         .size(72.dp),
                 ) {
-                    IconButton(
+                    LsexIconButton(
                         onClick = { openReceivedFile(item.handle, item.name) },
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -2731,7 +3077,7 @@ private fun FullscreenMediaPreview(
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = dismiss) {
+                LsexIconButton(onClick = dismiss) {
                     Icon(
                         MaterialSymbols.Outlined.Close,
                         contentDescription = strings.close,
@@ -2767,7 +3113,7 @@ private fun FullscreenMediaPreview(
                     Text(strings.open, color = Color.White)
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onToggle(); dismiss() }) {
+                LsexButton(onClick = { onToggle(); dismiss() }) {
                     Text(if (checked) "Remove" else "Select")
                 }
             }
@@ -2807,7 +3153,7 @@ private fun FileBrowser(
                 onAction = access.requestFullAccess,
                 onRecheck = access.recheck,
             )
-            OutlinedButton(
+            LsexOutlinedButton(
                 onClick = pickFiles,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -2907,7 +3253,7 @@ private fun FileBrowser(
                         },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                IconButton(onClick = { query = "" }) {
+                                LsexIconButton(onClick = { query = "" }) {
                                     Icon(
                                         MaterialSymbols.Outlined.Close,
                                         contentDescription = strings.clear,
@@ -3028,7 +3374,7 @@ private fun FileBrowser(
                                     BrowserThumbnail(
                                         item,
                                         Modifier.size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp)),
+                                            .clip(RoundedCornerShape(ThumbnailCorner)),
                                     )
                                 }
                             },
@@ -3109,7 +3455,7 @@ private fun GrantAccessCard(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(14.dp))
-        Button(onClick = onAction) { Text(actionLabel) }
+        LsexButton(onClick = onAction) { Text(actionLabel) }
         TextButton(onClick = onRecheck) { Text(strings.recheck) }
     }
 }
@@ -3128,7 +3474,7 @@ private fun TextComposer(onStageText: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            LsexOutlinedButton(
                 onClick = { clipboard()?.let { text = it } },
                 modifier = Modifier.weight(1f),
             ) {
@@ -3136,7 +3482,7 @@ private fun TextComposer(onStageText: (String) -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Text(strings.paste)
             }
-            Button(
+            LsexButton(
                 onClick = {
                     onStageText(text)
                     text = ""
@@ -3369,7 +3715,7 @@ private fun StagedItemRow(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
-                            IconButton(
+                            LsexIconButton(
                                 onClick = onEdit,
                                 modifier = Modifier.size(38.dp),
                             ) {
@@ -3386,7 +3732,7 @@ private fun StagedItemRow(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
-                        IconButton(
+                        LsexIconButton(
                             onClick = onDiscard,
                             modifier = Modifier.size(38.dp),
                         ) {
@@ -3438,7 +3784,7 @@ private fun StagedEditDialog(
             )
         },
         confirmButton = {
-            Button(
+            LsexButton(
                 onClick = { onSave(text) },
                 enabled = text.isNotBlank(),
             ) { Text(strings.save) }
@@ -3449,10 +3795,26 @@ private fun StagedEditDialog(
     )
 }
 /**
+ * Where a device card sits in the Nearby-devices list. STANDALONE is a
+ * one-device list and keeps the selected-state pill morph; the Group*
+ * positions are segments of the JOINED multi-device group (Ernest,
+ * 2026-11-19: same 3dp-seam grouping as the Settings lists), where the
+ * selection is a color change only — a 50dp pill mid-group would tear
+ * the joined silhouette apart.
+ */
+private enum class DeviceGroupPosition {
+    Standalone,
+    GroupFirst,
+    GroupMiddle,
+    GroupLast,
+}
+
+/**
  * Device row, Ernest's mockup anatomy: unselected = pale card with a
  * primary avatar circle; selected = the whole card turns into a
  * saturated full pill (background color AND shape change — no check
- * icon), with platform + IP chips and info / favorite actions.
+ * icon; STANDALONE lists only — group rows change color only), with
+ * platform + IP chips and info / favorite actions.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -3460,6 +3822,7 @@ private fun DeviceCard(
     device: DiscoveredDevice,
     isSelected: Boolean,
     isFavorite: Boolean,
+    position: DeviceGroupPosition,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onInfo: () -> Unit,
@@ -3468,23 +3831,36 @@ private fun DeviceCard(
 ) {
     val strings = LocalStrings.current
     val scheme = MaterialTheme.colorScheme
-    val shape by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (isSelected) 50.dp else 28.dp,
+    // ONE 0..1 progress drives EVERY selected-state visual — shape and
+    // all colors — so no property can end up on the wrong side of the
+    // transition. The previous per-property `animateValueAsState`
+    // (compose 1.13.0-alpha01) never updates after its first
+    // composition: the card's container froze on the unselected color
+    // while the content snapped to the selected palette — onPrimary on
+    // surfaceContainer, i.e. the "selected but unselected colors" mess.
+    val selectedProgress by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
         animationSpec = tween(250),
-        label = "deviceShape",
+        label = "deviceSelect",
     )
-    val container by androidx.compose.animation.core.animateValueAsState(
-        targetValue = if (isSelected) scheme.primary else scheme.surfaceContainer,
-        typeConverter = Color.VectorConverter(androidx.compose.ui.graphics.colorspace.ColorSpaces.Srgb),
-        animationSpec = tween(250),
-        label = "deviceContainer",
-    )
-    val content = if (isSelected) scheme.onPrimary else scheme.onSurface
-    val subdued = if (isSelected) {
-        scheme.onPrimary.copy(alpha = 0.85f)
-    } else {
-        scheme.onSurfaceVariant
+    val shape = when (position) {
+        // Standalone cards keep the selected-state pill morph; a row
+        // inside a joined group keeps its segment silhouette and lets
+        // the selection be a COLOR change only (the way the Settings
+        // rows do it).
+        DeviceGroupPosition.Standalone ->
+            RoundedCornerShape(lerp(LsexCornerSegment, 50.dp, selectedProgress))
+        DeviceGroupPosition.GroupFirst -> minusSegmentShape(first = true, last = false)
+        DeviceGroupPosition.GroupMiddle -> minusSegmentShape(first = false, last = false)
+        DeviceGroupPosition.GroupLast -> minusSegmentShape(first = false, last = true)
     }
+    val container = lerp(scheme.surfaceContainer, scheme.primary, selectedProgress)
+    val content = lerp(scheme.onSurface, scheme.onPrimary, selectedProgress)
+    val subdued = lerp(
+        scheme.onSurfaceVariant,
+        scheme.onPrimary.copy(alpha = 0.85f),
+        selectedProgress,
+    )
     // Ernest's mockup, measured from his Share design (2026-11-13):
     // NO progress fill inside the card. The solid bar floats a few
     // px BEHIND/BELOW the card — not stuck to it (a real gap) — and
@@ -3496,7 +3872,7 @@ private fun DeviceCard(
         Card(
             onClick = onClick,
             colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-            shape = RoundedCornerShape(shape),
+            shape = shape,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column {
@@ -3506,7 +3882,7 @@ private fun DeviceCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = if (isSelected) scheme.onPrimary else scheme.primary,
+                color = lerp(scheme.primary, scheme.onPrimary, selectedProgress),
                 modifier = Modifier.size(48.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -3516,7 +3892,7 @@ private fun DeviceCard(
                         avatarIcon(device.avatar)
                             ?: deviceIcon(device.info.deviceType),
                         contentDescription = null,
-                        tint = if (isSelected) scheme.primary else scheme.onPrimary,
+                        tint = lerp(scheme.onPrimary, scheme.primary, selectedProgress),
                     )
                 }
             }
@@ -3531,11 +3907,11 @@ private fun DeviceCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isSelected) {
-                            scheme.onPrimary.copy(alpha = 0.22f)
-                        } else {
-                            scheme.surfaceContainerHighest
-                        },
+                        color = lerp(
+                            scheme.surfaceContainerHighest,
+                            scheme.onPrimary.copy(alpha = 0.22f),
+                            selectedProgress,
+                        ),
                     ) {
                         Text(
                             device.info.deviceModel ?: device.info.deviceType?.name ?: "device",
@@ -3547,11 +3923,11 @@ private fun DeviceCard(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = if (isSelected) {
-                            scheme.onPrimary.copy(alpha = 0.22f)
-                        } else {
-                            scheme.surfaceContainerHighest
-                        },
+                        color = lerp(
+                            scheme.surfaceContainerHighest,
+                            scheme.onPrimary.copy(alpha = 0.22f),
+                            selectedProgress,
+                        ),
                     ) {
                         Text(
                             device.ip,
@@ -3563,18 +3939,22 @@ private fun DeviceCard(
                     }
                 }
             }
-            IconButton(onClick = onInfo) {
+            LsexIconButton(onClick = onInfo) {
                 Icon(
                     MaterialSymbols.Outlined.Info,
                     contentDescription = strings.deviceInfo,
                     tint = subdued,
                 )
             }
-            IconButton(onClick = onToggleFavorite) {
+            LsexIconButton(onClick = onToggleFavorite) {
                 Icon(
                     if (isFavorite) MaterialSymbols.OutlinedFilled.Star else MaterialSymbols.Outlined.Star,
                     contentDescription = strings.favorite,
-                    tint = if (isFavorite && !isSelected) scheme.primary else subdued,
+                    tint = if (isFavorite) {
+                        lerp(scheme.primary, scheme.onPrimary.copy(alpha = 0.85f), selectedProgress)
+                    } else {
+                        subdued
+                    },
                 )
             }
         }
@@ -3586,7 +3966,17 @@ private fun DeviceCard(
                 progress = { transferFraction.coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = shape.coerceAtMost(36.dp)),
+                    .padding(
+                        // The bar's ends follow the row's own bottom curve:
+                        // the standalone card's animated 28→36dp, a group
+                        // row's outer 28dp — its seam corners (4dp) are too
+                        // small to line a floating bar up with.
+                        horizontal = if (position == DeviceGroupPosition.Standalone) {
+                            lerp(LsexCornerSegment, 36.dp, selectedProgress)
+                        } else {
+                            MinusGroupOuterCorner
+                        },
+                    ),
                 color = scheme.primary,
                 trackColor = scheme.surfaceContainerHighest,
             )
@@ -3621,7 +4011,7 @@ private fun WebSharePanel(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(
+            LsexButton(
                 onClick = { controller.updateSettings(settings.copy(downloadApi = true)) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(strings.turnOnWebSharing) }
@@ -3649,9 +4039,9 @@ private fun WebSharePanel(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { webSharePicker() }) { Text(strings.chooseFiles) }
+                LsexButton(onClick = { webSharePicker() }) { Text(strings.chooseFiles) }
                 if (webShareFiles.isNotEmpty()) {
-                    OutlinedButton(
+                    LsexOutlinedButton(
                         onClick = { confirmClearWebShare = true },
                     ) { Text(strings.clear) }
                 }
@@ -3671,7 +4061,7 @@ private fun WebSharePanel(
                     },
                 )
             }
-            OutlinedButton(
+            LsexOutlinedButton(
                 onClick = { controller.updateSettings(settings.copy(downloadApi = false)) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(strings.turnWebSharingOff) }
@@ -3712,7 +4102,7 @@ private fun SectionTitle(text: String) {
 //
 // Copied from Minus's settings (Ernest's main MD3E reference): a group is
 // a column of individual surfaceContainer tiles separated by 3dp gaps,
-// position corners 16dp outer / 4dp inner, group headers in the
+// position corners 28dp outer / 4dp inner, group headers in the
 // emphasized label style in primary, a 40dp icon circle per row
 // (surfaceContainerHighest + primary glyph; active swaps to
 // onSecondaryContainer + secondaryContainer), whole-row switch targets
@@ -3754,26 +4144,22 @@ private fun MinusGroup(
 @Composable
 private fun MinusLeadingIcon(icon: ImageVector, active: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val converter = Color.VectorConverter(
-        androidx.compose.ui.graphics.colorspace.ColorSpaces.Srgb,
-    )
-    val bg by animateValueAsState(
-        targetValue = if (active) {
-            scheme.onSecondaryContainer
-        } else {
-            scheme.surfaceContainerHighest
-        },
-        typeConverter = converter,
+    // Float progress + lerp, not `animateValueAsState`: that API
+    // (compose 1.13.0-alpha01) never leaves its first composition
+    // value, which left settings icons stuck in whichever active
+    // color they first rendered with.
+    val activeProgress by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
         animationSpec = tween(250),
-        label = "minusIconBg",
+        label = "minusIconActive",
     )
-    val fg by animateValueAsState(
-        targetValue = if (active) scheme.secondaryContainer else scheme.primary,
-        typeConverter = converter,
-        animationSpec = tween(250),
-        label = "minusIconFg",
-    )
-    Surface(shape = CircleShape, color = bg, modifier = Modifier.size(40.dp)) {
+    val bg = lerp(scheme.surfaceContainerHighest, scheme.onSecondaryContainer, activeProgress)
+    val fg = lerp(scheme.primary, scheme.secondaryContainer, activeProgress)
+    Surface(
+        shape = CircleShape,
+        color = bg,
+        modifier = Modifier.size(MinusLeadingChipDiameter),
+    ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 icon,
@@ -3784,6 +4170,113 @@ private fun MinusLeadingIcon(icon: ImageVector, active: Boolean) {
         }
     }
 }
+
+/**
+ * The seam between two rows of a Minus group.
+ *
+ * The upstream `minusGroupItems` spaced its rows 3dp apart; the
+ * official segmented list's own gap token (`ListItemDefaults.
+ * SegmentedGap`) is 2dp. The upstream value is kept — the groups
+ * should still look the way the author drew them.
+ */
+private val MinusGroupRowGap = 3.dp
+
+/**
+ * The gap after the last row of a group.
+ *
+ * The upstream `minusGroupItems` rode the Settings list's 22dp group
+ * gap as the last row's bottom padding (the list itself is
+ * `spacedBy(0)`), so the same number closes every group here.
+ */
+private val MinusGroupGap = 22.dp
+
+/**
+ * The corner of a group's outer edge (first row's top, last row's bottom).
+ *
+ * [LsexCornerSegment] — the app's list tier, and the same corner Material 3
+ * Expressive gives a segmented list's group ends
+ * (`ListTokens.ContainerShape = CornerLarge` → `shapes.large` = 28dp). This
+ * is deliberately large: the whole design language is "soft, round, big
+ * radius", and shrinking the group ends to 20dp left the lists looking like
+ * a different app than the 36dp cards sitting next to them.
+ */
+private val MinusGroupOuterCorner = LsexCornerSegment
+
+/** The corner where two segments of one group meet. */
+private val MinusGroupInnerCorner = LsexCornerSeam
+
+/** The circular chip a row's leading slot carries ([MinusLeadingIcon]). */
+private val MinusLeadingChipDiameter = 40.dp
+
+/**
+ * The leading inset that puts the chip's circle CONCENTRIC with the row's
+ * large corner.
+ *
+ * The cap arc (radius [LsexCornerSegment]) is centered `LsexCornerSegment`
+ * in from the row's edge, so the 40dp chip centers on the same point:
+ * 28 − 20 = 8dp of row background stays as a ring around the chip
+ * (Ernest, 2026-11-19 — single-line rows measure 2× the corner, 56dp, and
+ * the chip sits on the cap arc's center). A multi-line row is taller than
+ * the cap, so there its chip only keeps this X and centers vertically.
+ */
+private val MinusLeadingChipInset = LsexCornerSegment - MinusLeadingChipDiameter / 2
+
+/**
+ * A 40–42dp thumbnail in a row's leading slot.
+ *
+ * Concentric with the row it sits in: the row rounds at
+ * [LsexCornerSegment] and the leading slot now sits at
+ * [MinusLeadingChipInset] from the edge (the same inset that puts the
+ * circular chips concentric), so the thumbnail that lines up with them
+ * rounds by `28 − 8 = 20`. Written as the formula rather than the number
+ * so it follows if either side moves — the row's vertical padding is 0dp
+ * (the height comes from the container token), so only the horizontal
+ * inset can be the reference: there is no radius that is concentric with
+ * two different insets at once.
+ */
+private val ThumbnailCorner = lsexInnerCorner(LsexCornerSegment, MinusLeadingChipInset)
+
+/**
+ * The shape of ONE segment of a Minus group.
+ *
+ * A group is a stack of tiles: the tiles at the group's ends round at
+ * [MinusGroupOuterCorner], every seam between two tiles stays at
+ * [MinusGroupInnerCorner]. Everything that joins a group goes through
+ * this function — repeated rows, the header of an expandable section
+ * AND the panel that unfolds under it, which is simply the group's
+ * next segment. That is the whole trick behind the accordion
+ * geometry: while a panel is open its header is no longer the group's
+ * last segment (its bottom edge is a seam, 4dp), and the panel takes
+ * over the group's bottom corner when the header was the last row.
+ */
+private fun minusSegmentShape(first: Boolean, last: Boolean): RoundedCornerShape =
+    RoundedCornerShape(
+        topStart = if (first) MinusGroupOuterCorner else MinusGroupInnerCorner,
+        topEnd = if (first) MinusGroupOuterCorner else MinusGroupInnerCorner,
+        bottomStart = if (last) MinusGroupOuterCorner else MinusGroupInnerCorner,
+        bottomEnd = if (last) MinusGroupOuterCorner else MinusGroupInnerCorner,
+    )
+
+/** The shape position [index] out of [count] takes in a group. */
+private fun minusGroupShape(index: Int, count: Int): RoundedCornerShape =
+    minusSegmentShape(first = index == 0, last = index == count - 1)
+
+/**
+ * The shape of option [index] of [count] inside an expanded panel.
+ *
+ * The panel's option list continues the SAME group, so an option's
+ * outer corners only round when it is the group's last segment —
+ * [endsGroup] says whether the header owning the panel is the group's
+ * last row.
+ */
+private fun minusPanelOptionShape(
+    index: Int,
+    count: Int,
+    endsGroup: Boolean,
+): RoundedCornerShape = minusSegmentShape(
+    first = false,
+    last = endsGroup && index == count - 1,
+)
 
 /**
  * [MinusGroup] flattened into the Settings LazyColumn (Ernest,
@@ -3809,7 +4302,7 @@ private fun LazyListScope.minusGroupItems(
     ) { index, row ->
         Box(
             Modifier.padding(
-                bottom = if (index == rows.lastIndex) 22.dp else 3.dp,
+                bottom = if (index == rows.lastIndex) MinusGroupGap else MinusGroupRowGap,
             ),
         ) {
             row(index, rows.size, historyTileShape(index, rows.size))
@@ -3849,71 +4342,62 @@ private fun MinusSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val frac by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
+    // The group's position shape — the same geometry every other row
+    // uses: 28dp at the group ends, 4dp in the middle. This row used
+    // to compute its own (16dp) ends, one more corner scale on the page.
+    val resting = historyTileShape(index, count)
+    // The official selectable list item carries BOTH the selected
+    // shape and the press shape, and animates between them on the
+    // library's motion tokens. The earlier hand-rolled version
+    // interpolated the corner radius with a private spring and had
+    // no press morph at all.
+    LsexSegmentedItem(
+        index = index,
+        count = count,
+        selected = checked,
+        modifier = Modifier.fillMaxWidth(),
+        shapesOverride = ListItemDefaults.shapes(
+            shape = resting,
+            // Selected: the corners round out to 28dp, the way the
+            // tile used to morph by hand.
+            selectedShape = RoundedCornerShape(LsexCornerSegment),
+            pressedShape = RoundedCornerShape(LsexCornerSegment),
+            focusedShape = resting,
+            hoveredShape = resting,
+            draggedShape = resting,
         ),
-        label = "minusSwitchMorph",
-    )
-    val baseTop = if (index == 0) 16f else 4f
-    val baseBottom = if (index == count - 1) 16f else 4f
-    val shape = RoundedCornerShape(
-        topStart = (baseTop + (28f - baseTop) * frac).dp,
-        topEnd = (baseTop + (28f - baseTop) * frac).dp,
-        bottomStart = (baseBottom + (28f - baseBottom) * frac).dp,
-        bottomEnd = (baseBottom + (28f - baseBottom) * frac).dp,
-    )
-    val container by animateValueAsState(
-        targetValue = if (checked) {
-            scheme.secondaryContainer
-        } else {
-            scheme.surfaceContainer
+        onClick = { onCheckedChange(!checked) },
+        leading = {
+            MinusLeadingIconSpaced(icon, checked)
         },
-        typeConverter = Color.VectorConverter(
-            androidx.compose.ui.graphics.colorspace.ColorSpaces.Srgb,
-        ),
-        animationSpec = tween(250),
-        label = "minusSwitchBg",
-    )
-    Surface(shape = shape, color = container, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .toggleable(
-                    value = checked,
-                    role = Role.Switch,
-                    onValueChange = onCheckedChange,
+        supporting = subtitle?.let { text ->
+            {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (checked) {
+                        scheme.onSecondaryContainer
+                    } else {
+                        scheme.onSurfaceVariant
+                    },
                 )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MinusLeadingIcon(icon, checked)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMediumEmphasized)
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (checked) {
-                            scheme.onSecondaryContainer
-                        } else {
-                            scheme.onSurfaceVariant
-                        },
-                    )
-                }
             }
-            Spacer(Modifier.width(12.dp))
-            Box(
-                Modifier
-                    .height(32.dp)
-                    .width(1.dp)
-                    .background(scheme.outline.copy(alpha = 0.5f)),
-            )
-            Spacer(Modifier.width(12.dp))
-            Switch(checked = checked, onCheckedChange = null)
-        }
+        },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .height(32.dp)
+                        .width(1.dp)
+                        .background(scheme.outline.copy(alpha = 0.5f)),
+                )
+                Spacer(Modifier.width(12.dp))
+                // Decorative: the whole row is the switch target.
+                Switch(checked = checked, onCheckedChange = null)
+            }
+        },
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyMediumEmphasized)
     }
 }
 
@@ -3938,7 +4422,7 @@ internal fun PillChevron(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(LsexCornerSegment),
         color = scheme.secondaryContainer,
         modifier = modifier.size(width = 30.dp, height = 42.dp),
     ) {
@@ -3968,6 +4452,60 @@ internal fun lsexSegmentedColors(): ListItemColors =
     )
 
 /**
+ * The content padding of EVERY row in the app.
+ *
+ * The upstream rows were hand-written: a `Surface` carrying
+ * `padding(horizontal = 16.dp, vertical = 12.dp)`. The library's list
+ * item ships 10dp top and bottom, so a row that moved onto
+ * [SegmentedListItem] silently became 4dp shorter — and the rows that
+ * stayed hand-written kept their 12dp. Two row heights on one page,
+ * which is exactly the "the rows are spaced differently" complaint.
+ * One padding for every row now, the upstream one.
+ */
+private val MinusRowContentPadding = PaddingValues(
+    start = 16.dp,
+    end = 16.dp,
+    top = 12.dp,
+    bottom = 12.dp,
+)
+
+/**
+ * The list item's content padding. Zero vertical: the row heights come
+ * from the library's container tokens exactly (one line 56dp = 2× the
+ * corner, two lines 72dp, three 88dp) — the default 10dp top/bottom here
+ * would ride on top of the token height and push a single-line row to
+ * 60dp, past the concentric geometry, while squashing the 40dp chip into
+ * what's left.
+ */
+private val LsexRowContentPaddingWithLeading = PaddingValues(
+    start = MinusLeadingChipInset,
+    end = 16.dp,
+)
+
+/** Same, for rows with no leading slot: the text keeps the 16dp inset
+ * (the chip's 8dp would hug the cap). */
+private val LsexRowContentPaddingNoLeading = PaddingValues(
+    start = 16.dp,
+    end = 16.dp,
+)
+
+/**
+ * The Minus leading icon, with the gap to the title restored to the
+ * upstream 16dp.
+ *
+ * The library's list item spaces the leading content 12dp from the
+ * title (`ListTokens.ItemBetweenSpace`); the hand-written upstream row
+ * used a 16dp spacer. Without this compensation the whole text block
+ * of a Minus row sits 4dp further left than upstream.
+ */
+@Composable
+private fun MinusLeadingIconSpaced(icon: ImageVector, active: Boolean) {
+    Box(Modifier.padding(end = 4.dp)) {
+        MinusLeadingIcon(icon, active)
+    }
+}
+
+/**
  * THE list row of this app: the official Material 3 Expressive
  * [SegmentedListItem] — the component behind the Android Settings
  * expressive lists and the Figma kit's segmented list (it was
@@ -3980,28 +4518,63 @@ internal fun lsexSegmentedColors(): ListItemColors =
  */
 
 /**
- * The shapes [LsexSegmentedItem] actually draws with. The library's
- * segmentedShapes() leaves a single-item group (count == 1) at the
- * default item shape — CornerExtraSmall on every corner — so a
- * collapsed section header rendered almost square (Ernest's v0.10.0
- * verdict). A lone item takes the large corner on all sides, the
- * same CornerLarge the component itself applies to group ends.
+ * The shapes [LsexSegmentedItem] actually draws with.
+ *
+ * One group geometry for the whole app — [historyTileShape]: the
+ * group's first row rounds at the top (28dp), the rows in between keep
+ * the small corner (4dp), the last row rounds at the bottom, and a
+ * lone item is 28dp all round. The library's own `segmentedShapes()`
+ * rounds the ends at `shapes.large` too, but it leaves a single-item
+ * group at CornerExtraSmall (4dp) on every corner — so a collapsed
+ * section header rendered almost square (Ernest's v0.10.0 verdict).
+ * The Minus geometry fixes that, and it is the same one the
+ * hand-written Minus groups already used.
+ *
+ * The PRESSED state keeps a roomier corner instead of being pinned to
+ * the resting shape: that difference is what produces the MD3
+ * Expressive press morph. The library's own list item goes from
+ * CornerExtraSmall (4dp) at rest to CornerLarge (16dp) while held
+ * down (`ListTokens.ItemContainerExpressiveShape` ->
+ * `ListTokens.ItemPressedContainerExpressiveShape`) — the corners
+ * round OUT under the finger, they do not tighten. Pinning
+ * `pressedShape` to the same value as `shape` (as an earlier pass
+ * did) silently disabled the morph — the row then only rippled.
+ *
+ * The morph only animates when every shape in the set belongs to one
+ * family (see `ListItemShapes.shapeForInteraction` in material3
+ * 1.11.0-alpha07): a `RoundedCornerShape` resting shape can be
+ * interpolated against a `RoundedCornerShape` pressed shape, but not
+ * against the theme's `CornerBasedShape`. The corners are therefore
+ * spelled in dp here.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun lsexSegmentedShapes(index: Int, count: Int): ListItemShapes =
-    if (count == 1) {
-        ListItemDefaults.shapes(
-            shape = MaterialTheme.shapes.large,
-            selectedShape = MaterialTheme.shapes.large,
-            pressedShape = MaterialTheme.shapes.large,
-            hoveredShape = MaterialTheme.shapes.large,
-            focusedShape = MaterialTheme.shapes.large,
-            draggedShape = MaterialTheme.shapes.large,
-        )
-    } else {
-        ListItemDefaults.segmentedShapes(index, count)
-    }
+internal fun lsexSegmentedShapes(index: Int, count: Int): ListItemShapes {
+    // The SAME group geometry the Minus groups use
+    // ([historyTileShape]): the group's first row rounds at the top,
+    // the rows in between keep the small 4dp corner, the last row
+    // rounds at the bottom.
+    //
+    // The library's own `segmentedShapes` would give 16dp here while
+    // the Minus groups give 20dp — two scales for the same visual
+    // job, which is what made the page look assembled from two
+    // different apps. One scale now: the Minus one, because that is
+    // the app's own drawing.
+    val resting = historyTileShape(index, count)
+    // The pressed state rounds out further, matching the library's
+    // own motion (resting corner -> a roomier corner under the
+    // finger). Every shape in the set is a `RoundedCornerShape`, so
+    // the library interpolates the corner radii.
+    val pressed = RoundedCornerShape(LsexCornerSegment)
+    return ListItemDefaults.shapes(
+        shape = resting,
+        selectedShape = resting,
+        pressedShape = pressed,
+        focusedShape = resting,
+        hoveredShape = resting,
+        draggedShape = resting,
+    )
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -4014,14 +4587,33 @@ internal fun LsexSegmentedItem(
     leading: @Composable (() -> Unit)? = null,
     supporting: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
+    // Lets a caller pin the resting geometry (e.g. a Minus group
+    // position shape) while keeping the library's press shape so the
+    // MD3 Expressive press morph still runs.
+    shapesOverride: ListItemShapes? = null,
     content: @Composable () -> Unit,
 ) {
     SegmentedListItem(
         selected = selected,
         onClick = onClick ?: {},
         modifier = modifier.fillMaxWidth(),
-        shapes = lsexSegmentedShapes(index, count),
+        shapes = shapesOverride ?: lsexSegmentedShapes(index, count),
         colors = lsexSegmentedColors(),
+        // The library's default (`ListItemDefaults.verticalAlignment()`) is
+        // only CenterVertically while the row is SHORT — past
+        // `InteractiveListVerticalAlignmentBreakpoint` it flips to Top, so
+        // a wrapped two-line subtitle pushes the text down and the leading
+        // icon floats high of the text block's center. The Minus look pins
+        // icon + text + trailing to one centered group at any row height.
+        verticalAlignment = Alignment.CenterVertically,
+        // Concentric leading chip + token-exact row heights; rows without
+        // a leading slot keep the text at the standard 16dp inset.
+        contentPadding =
+            if (leading == null) {
+                LsexRowContentPaddingNoLeading
+            } else {
+                LsexRowContentPaddingWithLeading
+            },
         leadingContent = leading,
         supportingContent = supporting,
         trailingContent = trailing,
@@ -4058,6 +4650,47 @@ internal fun LsexListTile(
     }
 }
 
+/**
+ * The list-item shapes for a Minus row.
+ *
+ * The resting geometry comes from the caller (the group's position
+ * shape). The pressed geometry is where the MD3 Expressive press
+ * morph travels to: the corners round OUT, the same direction the
+ * library's own list item travels (resting CornerExtraSmall ->
+ * pressed CornerLarge, see `ListTokens.ItemContainerExpressiveShape`
+ * -> `ItemPressedContainerExpressiveShape`).
+ *
+ * Every shape in the set must be a `RoundedCornerShape` — the
+ * library only interpolates between corner radii when the whole set
+ * belongs to one family (`ListItemShapes.shapeForInteraction`).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun minusRowShapes(resting: RoundedCornerShape): ListItemShapes {
+    // The rows sit at 20dp (group ends) or 4dp (group middles); the
+    // pressed corner is one step rounder in every case.
+    val pressed = RoundedCornerShape(LsexCornerSegment)
+    return ListItemDefaults.shapes(
+        shape = resting,
+        selectedShape = resting,
+        pressedShape = pressed,
+        focusedShape = resting,
+        hoveredShape = resting,
+        draggedShape = resting,
+    )
+}
+
+/**
+ * A Minus-style navigation row.
+ *
+ * Built on the official [SegmentedListItem] rather than a Surface with
+ * a hand-written `clickable`: the library's list item is the only
+ * component that carries the MD3 Expressive press morph (its
+ * `ListItemShapes.pressedShape` is interpolated against the resting
+ * shape by `shapeForInteraction`, on the FastSpatial motion token).
+ * A plain `Surface` + `clickable` only ripples — the corners never
+ * move.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MinusNavRow(
@@ -4070,29 +4703,27 @@ private fun MinusNavRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = shape,
-        color = scheme.surfaceContainer,
+    LsexSegmentedItem(
+        // The group's position shape decides the resting geometry;
+        // the press shape pulls the corners in.
+        index = 0,
+        count = 1,
         modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MinusLeadingIcon(icon, false)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMediumEmphasized)
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
+        shapesOverride = minusRowShapes(resting = shape),
+        onClick = onClick,
+        leading = {
+            MinusLeadingIconSpaced(icon, false)
+        },
+        supporting = subtitle?.let { text ->
+            {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
+        },
+        trailing = {
             when {
                 expanded != null -> Icon(
                     if (expanded) {
@@ -4114,7 +4745,9 @@ private fun MinusNavRow(
                     tint = scheme.onSurfaceVariant,
                 )
             }
-        }
+        },
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyMediumEmphasized)
     }
 }
 
@@ -4129,21 +4762,27 @@ private fun MinusSelectableRow(
 ) {
     val strings = LocalStrings.current
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = if (selected) RoundedCornerShape(16.dp) else shape,
-        color = if (selected) {
-            scheme.secondaryContainer
-        } else {
-            scheme.surfaceContainer
-        },
+    // A checked option rounds out to the group's own outer corner; it
+    // used to use 16dp, a third corner scale nobody else in the app
+    // draws with.
+    val resting = if (selected) RoundedCornerShape(MinusGroupOuterCorner) else shape
+    LsexSegmentedItem(
+        index = 0,
+        count = 1,
+        selected = selected,
         modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        shapesOverride = minusRowShapes(resting = resting),
+        onClick = onClick,
+        trailing = {
+            if (selected) {
+                Icon(
+                    MaterialSymbols.Outlined.Check,
+                    contentDescription = strings.selected,
+                    tint = scheme.primary,
+                )
+            }
+        },
+        content = {
             Text(
                 label,
                 style = MaterialTheme.typography.bodyMedium,
@@ -4152,13 +4791,105 @@ private fun MinusSelectableRow(
                 } else {
                     scheme.onSurface
                 },
-                modifier = Modifier.weight(1f),
             )
-            if (selected) {
-                Icon(
-                    MaterialSymbols.Outlined.Check,
-                    contentDescription = strings.selected,
-                    tint = scheme.primary,
+        },
+    )
+}
+
+/**
+ * An expandable row of a Minus group.
+ *
+ * The panel is NOT a block glued under the row: it is the group's next
+ * segment (see [minusSegmentShape]). That is what keeps the accordion
+ * geometrically identical to the plain rows —
+ *
+ *  - closed: the header draws the group position shape
+ *    ([minusGroupShape]) and nothing else exists;
+ *  - open: the header's bottom edge becomes a seam (4dp) and the panel
+ *    picks up the group's bottom corner when the header was the last
+ *    row ([groupEnd] is true in the panel lambda).
+ *
+ * The gap above the panel is [MinusGroupRowGap] — the same 3dp seam
+ * every other pair of rows in the group uses, so opening a picker does
+ * not change the rhythm of the list.
+ *
+ * @param header receives the shape the row must be drawn with.
+ * @param panel receives whether the open panel is the group's last
+ *   segment (i.e. the header was the group's last row).
+ */
+@Composable
+private fun MinusExpandableRow(
+    index: Int,
+    count: Int,
+    expanded: Boolean,
+    header: @Composable (RoundedCornerShape) -> Unit,
+    panel: @Composable (groupEnd: Boolean) -> Unit,
+) {
+    Column {
+        header(
+            if (expanded) {
+                // A seam under the open header, never the group's end.
+                minusSegmentShape(first = index == 0, last = false)
+            } else {
+                minusGroupShape(index = index, count = count)
+            },
+        )
+        LsexExpandableSection(expanded = expanded) {
+            Column(Modifier.padding(top = MinusGroupRowGap)) {
+                panel(index == count - 1)
+            }
+        }
+    }
+}
+
+/**
+ * A picker row: a group row that unfolds its options underneath.
+ *
+ * The options are segments of the same group, not a nested card — the
+ * expanded block therefore ends exactly where the group ends, with the
+ * group's own 20dp corner, and the seams between options stay at the
+ * group's 3dp.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MinusPickerRow(
+    index: Int,
+    count: Int,
+    expanded: Boolean,
+    icon: ImageVector,
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+    options: List<Pair<String, String>>,
+    selectedValue: String,
+    onSelect: (String) -> Unit,
+) {
+    MinusExpandableRow(
+        index = index,
+        count = count,
+        expanded = expanded,
+        header = { shape ->
+            MinusNavRow(
+                shape = shape,
+                icon = icon,
+                title = title,
+                value = value,
+                expanded = expanded,
+                onClick = onClick,
+            )
+        },
+    ) { groupEnd ->
+        Column(verticalArrangement = Arrangement.spacedBy(MinusGroupRowGap)) {
+            options.forEachIndexed { optionIndex, (optionValue, label) ->
+                MinusSelectableRow(
+                    shape = minusPanelOptionShape(
+                        index = optionIndex,
+                        count = options.size,
+                        endsGroup = groupEnd,
+                    ),
+                    label = label,
+                    selected = selectedValue == optionValue,
+                    onClick = { onSelect(optionValue) },
                 )
             }
         }
@@ -4224,6 +4955,14 @@ private class MorphPolygonShape(
  * (spring, low-bouncy) when selected and gains a 2dp onSurface ring;
  * inside, the scheme's surfaceVariant with primary bottom-left and
  * tertiaryContainer bottom-right, clipped to the morph.
+ *
+ * The morph itself is the official MD3 Expressive shape system
+ * (`Morph` + `MaterialShapes.Clover4Leaf`), but the spring that
+ * drives it is a DELIBERATE exception to the "timing comes from the
+ * official motion scheme" rule: a long, low-bouncy settle is what
+ * makes the clover read as a deliberate morph rather than a shape
+ * swap. Do not swap it for `motionScheme.defaultSpatialSpec()`
+ * without checking the swatch against the reference.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -4305,8 +5044,10 @@ private fun MinusThemeModeGroup(
         MaterialSymbols.OutlinedFilled.Light_mode to "Light",
         MaterialSymbols.OutlinedFilled.Dark_mode to "Dark",
     )
-    ButtonGroup(
-        modifier = Modifier.fillMaxWidth(),
+    // Assembled by hand: see ConnectedChoiceGroup for why 1.13's
+    // ButtonGroup no longer fits a hand-styled segmented row.
+    Row(
+        Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(
             ButtonGroupDefaults.ConnectedSpaceBetween,
         ),
@@ -4316,7 +5057,7 @@ private fun MinusThemeModeGroup(
                 checked = selectedIndex == index,
                 onCheckedChange = { if (it) onSelect(index) },
                 modifier = Modifier.weight(1f),
-                colors = ToggleButtonDefaults.toggleButtonColors(
+                colors = ToggleButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
                 shapes = when (index) {
@@ -4350,11 +5091,17 @@ private fun CopyButton(text: String) {
             copied = false
         }
     }
-    IconButton(
+    LsexIconButton(
         onClick = {
             clipboard.setText(AnnotatedString(text))
             copied = true
         },
+        // Not flat: the same 40dp chip the leading icons use, so the
+        // button reads as a button (surfaceContainerHighest circle)
+        // instead of a bare glyph floating in the row.
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = scheme.surfaceContainerHighest,
+        ),
     ) {
         Icon(
             if (copied) {
@@ -4368,92 +5115,21 @@ private fun CopyButton(text: String) {
     }
 }
 
-/**
- * A full-screen page hosted in a Dialog that OPENS and CLOSES
- * with motion (Ernest, 2026-11-15: switches and openings must
- * animate, not cut): the content rises and fades in, and on any
- * dismiss request the exit plays BEFORE the page actually
- * closes — [content] receives the animated dismiss as its
- * requestDismiss. The window is edge-to-edge via
- * [fullScreenDialogProperties] — the Donate black-bars cure,
- * applied here to every full-screen page (the link page and the
- * picker still had plain dialog windows with the same black-bar
- * defect until this batch).
- */
-@Composable
-@OptIn(ExperimentalComposeUiApi::class)
-private fun AnimatedPageDialog(
-    onDismiss: () -> Unit,
-    content: @Composable (requestDismiss: () -> Unit) -> Unit,
-) {
-    val transition = remember {
-        MutableTransitionState(false).apply { targetState = true }
-    }
-    LaunchedEffect(transition.currentState, transition.targetState) {
-        if (!transition.currentState && !transition.targetState) {
-            onDismiss()
-        }
-    }
-    // Predictive back (Ernest, v0.12.2 verdict #2): these full-screen
-    // pages previously dismissed with no gesture feedback at all.
-    // The page now scales down with the gesture and plays its exit
-    // animation when the gesture completes — the same treatment the
-    // media preview already had.
-    var backScale by remember { mutableFloatStateOf(1f) }
-    PredictiveBackHandler { progress ->
-        try {
-            progress.collect { event -> backScale = 1f - event.progress * 0.1f }
-            transition.targetState = false
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            backScale = 1f
-            throw e
-        }
-    }
-    Dialog(
-        onDismissRequest = { transition.targetState = false },
-        properties = fullScreenDialogProperties(),
-    ) {
-        AnimatedVisibility(
-            visibleState = transition,
-            enter = fadeIn(tween(240)) +
-                slideInVertically(
-                    animationSpec = tween(320, easing = LsexEmphasizedEasing),
-                ) { it / 16 },
-            exit = fadeOut(tween(160)) +
-                slideOutVertically(
-                    animationSpec = tween(220, easing = LsexEmphasizedEasing),
-                ) { it / 16 },
-        ) {
-            Box(Modifier.scale(backScale)) {
-                content { transition.targetState = false }
-            }
-        }
-    }
-}
-
-/**
- * The Donate page (Ernest, 2026-11-13): ONE section reached from a
- * single Settings entry — his words and wallets, every address with
- * a copy button.
- */
-@Composable
-private fun DonatePage(onDismiss: () -> Unit) {
-    AnimatedPageDialog(onDismiss = onDismiss) { requestDismiss ->
-        DonateContent(requestDismiss)
-    }
-}
 
 /** Where LSEx releases live — the link the Share page hands out. */
 private const val LSEX_RELEASES_URL =
     "https://github.com/kurokawaerne/localsend-expressive/releases"
 
-/** Share LSEx with someone nearby (Settings root → Share LSEx). */
-@Composable
-private fun ShareAppPage(onDismiss: () -> Unit) {
-    AnimatedPageDialog(onDismiss = onDismiss) { requestDismiss ->
-        ShareAppContent(requestDismiss)
-    }
-}
+/**
+ * How far a scrolling page has to end above the viewport bottom.
+ *
+ * The transfer pill and the nav bar float over the page (`BottomCenter`, no
+ * inset reserved for them), so a list that ends flush with the screen bottom
+ * keeps its last row underneath the bar: unreadable, because the pill paints
+ * over it, and untappable, because the bar takes the touch first. Every page
+ * that scrolls inside the tabbed root has to reserve this much.
+ */
+private val LsexFloatingBarClearance = 128.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -4462,36 +5138,37 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize(), color = scheme.background) {
+    Column(Modifier.fillMaxSize().background(pageBackground())) {
+        LsexPageHeader(
+            scrolled = false,
+            containerColor = pageBackground(),
+            onBack = onDismiss,
+        ) {
+            LsexPageTitle(strings.shareLsex)
+        }
         Column(
             Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
+                .fillMaxWidth()
+                .weight(1f)
                 .padding(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        MaterialSymbols.Outlined.Arrow_back,
-                        contentDescription = strings.back,
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                Text(strings.shareLsex,
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
             Text(
                 strings.shareAppIntro,
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(20.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                // The 16dp page padding already sits between the list and
+                // the screen edge, so only the remainder is needed here.
+                contentPadding = PaddingValues(
+                    bottom = LsexFloatingBarClearance - 16.dp,
+                ),
+            ) {
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(LsexCornerSegment),
                         icon = MaterialSymbols.OutlinedFilled.Link,
                         title = strings.copyDownloadLink,
                         subtitle = if (copied) "Copied" else LSEX_RELEASES_URL,
@@ -4503,7 +5180,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                 }
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(LsexCornerSegment),
                         icon = MaterialSymbols.OutlinedFilled.Bluetooth,
                         title = strings.shareViaBluetooth,
                         subtitle = strings.opensShareSheetBluetooth,
@@ -4512,7 +5189,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                 }
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(LsexCornerSegment),
                         icon = MaterialSymbols.OutlinedFilled.Open_in_new,
                         title = strings.openReleasesPage,
                         subtitle = strings.everyVersionWithNotes,
@@ -4523,7 +5200,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                     // Quick Share joins when the protocol lands (its own
                     // release after v0.12.4 — see the research notes).
                     MinusNavRow(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(LsexCornerSegment),
                         icon = MaterialSymbols.OutlinedFilled.Share,
                         title = strings.quickShare,
                         subtitle = strings.comingInFutureUpdate,
@@ -4535,6 +5212,11 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * The Donate page (Ernest, 2026-11-13): ONE section reached from a
+ * single Settings entry — his words and wallets, every address with
+ * a copy button.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DonateContent(onDismiss: () -> Unit) {
@@ -4553,32 +5235,26 @@ internal fun DonateContent(onDismiss: () -> Unit) {
         "Ethereum (ETH)" to
             "0x796759d5c38fF7CF1b452b8AB92a5ec23f16CC66",
     )
-    Surface(Modifier.fillMaxSize(), color = scheme.background) {
+    val scrollState = rememberScrollState()
+    Column(Modifier.fillMaxSize().background(pageBackground())) {
+        LsexPageHeader(
+            scrolled = scrollState.value > 0,
+            containerColor = pageBackground(),
+            onBack = onDismiss,
+        ) {
+            LsexPageTitle(strings.donate)
+        }
         Column(
             Modifier
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp),
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = LsexFloatingBarClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        MaterialSymbols.Outlined.Arrow_back,
-                        contentDescription = strings.back,
-                    )
-                }
-                Text(strings.donate,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
-            Column(
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(LsexCornerCard),
                     color = scheme.surfaceContainer,
                 ) {
                     Column(
@@ -4635,7 +5311,7 @@ internal fun DonateContent(onDismiss: () -> Unit) {
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(LsexCornerCard),
                     color = scheme.surfaceContainer,
                 ) {
                     Column(
@@ -4658,6 +5334,54 @@ internal fun DonateContent(onDismiss: () -> Unit) {
                 }
             }
         }
+}
+
+/**
+ * One page of the Settings navigation stack.
+ *
+ * Every page owns an OPAQUE background. MiUIX pushes the incoming page
+ * in over the outgoing one; the pages themselves are LazyColumns on the
+ * app's single root Surface, so without a per-page background the page
+ * below stayed visible through the page on top (and through the
+ * transition scrim underneath it) — the transition read as a
+ * translucent double exposure with the old list ghosting through the
+ * new one, and the corner clip had no surface to cut. Painting the page
+ * is what makes the push read as a push.
+ *
+ * [header] is what the page is TITLED with, and it sits OUTSIDE the
+ * list: the title used to be the list's first item, so it scrolled away
+ * with the content and a subpage lost its back arrow the moment you
+ * scrolled. The band gets the list's scroll state so it can raise its
+ * hairline once content has slid underneath.
+ *
+ * The padding is the same on every page: 16dp sides, 12dp under the
+ * title band, 128dp at the bottom so the last group clears the gesture
+ * bar.
+ */
+@Composable
+private fun SettingsPage(
+    listState: LazyListState = rememberLazyListState(),
+    header: (@Composable (scrolled: Boolean) -> Unit)? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(pageBackground()),
+    ) {
+        if (header != null) header(listState.canScrollBackward)
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = if (header == null) 16.dp else 12.dp,
+                bottom = LsexFloatingBarClearance,
+            ),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            content = content,
+        )
     }
 }
 
@@ -4667,6 +5391,7 @@ internal fun SettingsScreen(
     controller: LocalSendController,
     settings: AppSettings,
     listState: LazyListState = rememberLazyListState(),
+    onStackDepthChange: (Int) -> Unit = {},
 ) {
     val strings = LocalStrings.current
     val local by controller.localDevice.collectAsState()
@@ -4700,27 +5425,14 @@ internal fun SettingsScreen(
         mutableStateOf(settings.destinationFolder)
     }
     var showAvatarPicker by remember { mutableStateOf(false) }
-    var showDonate by remember { mutableStateOf(false) }
-    var showShareApp by remember { mutableStateOf(false) }
     var connDialog by remember { mutableStateOf<String?>(null) }
     // Which inline picker/editor is expanded (accordion pattern, Minus).
     var expandedPicker by rememberSaveable { mutableStateOf<String?>(null) }
     fun togglePicker(key: String) {
         expandedPicker = if (expandedPicker == key) null else key
     }
-    // Settings subpages (v0.12.4, UDYAT-style): the root lists the
-    // sections; each opens as its own page inside the tab.
-    var subpage by rememberSaveable { mutableStateOf<String?>(null) }
     var favoritesExpanded by rememberSaveable { mutableStateOf(true) }
     var favoriteDetail by remember { mutableStateOf<FavoriteDevice?>(null) }
-    PredictiveBackHandler(enabled = subpage != null) { progress ->
-        try {
-            progress.collect { }
-            subpage = null
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        }
-    }
 
     // Every language the official LocalSend ships (UiStrings.kt).
     val languageOptions = listOf("system" to "System") + UiLanguageOptions
@@ -4739,199 +5451,228 @@ internal fun SettingsScreen(
         "name" to "By name",
     )
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        state = listState,
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 128.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
-        item {
-            if (subpage == null) {
-                Text(
-                    strings.settings,
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(bottom = 22.dp),
-                )
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 22.dp),
-                ) {
-                    IconButton(onClick = { subpage = null }) {
-                        Icon(
-                            MaterialSymbols.Outlined.Arrow_back,
-                            contentDescription = strings.back,
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        when (subpage) {
-                            "general" -> strings.general
-                            "receive" -> strings.receive
-                            "sending" -> strings.sending
-                            "connection" -> strings.connection
-                            "network" -> strings.network
-                            "favorites" -> strings.favorites
-                            "desktop" -> strings.desktop
-                            else -> strings.settings
-                        },
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                }
-            }
-        }
+    // ── The page stack ─────────────────────────────────────────────
+    //
+    // MiUIX's navigation runtime drives the page transition and the
+    // edge-swipe back gesture. The pages themselves stay Material 3 —
+    // the library is used for the navigation ANIMATION only.
+    val backStack = rememberNavBackStack<SettingsRoute>(SettingsRoute.Root)
 
-        // ── Profile: avatar + name + device info, edited in place ──
-        if (subpage == null) {
-        minusGroupItems(
-                title = null,
-                rows = buildList {
-                    add { _, _, shape ->
-                        MinusTile(shape) {
-                            Row(
-                                Modifier.padding(18.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .size(60.dp)
-                                        .clip(CircleShape)
-                                        .clickable { showAvatarPicker = true },
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            avatarIcon(settings.avatar)
-                                                ?: deviceIcon(local.deviceType),
-                                            contentDescription = strings.changeAvatar,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(30.dp),
-                                        )
+    // Pushing the same route twice is rejected by the runtime (duplicate
+    // contentKey), so every "open a page" call goes through this.
+    fun openSettingsPage(route: SettingsRoute) {
+        if (backStack.lastOrNull() != route) backStack.add(route)
+    }
+
+    // The tab pager gives up horizontal drags while a subpage is open so
+    // the edge-swipe back can reach the navigation runtime (see the
+    // pager in AppScaffold).
+    LaunchedEffect(backStack.size) { onStackDepthChange(backStack.size) }
+
+    // The swipe direction must be read as a plain value OUTSIDE the
+    // entry builder: NavDisplay caches the built entries with
+    // remember(builder), so a direction read inside the builder would
+    // stay frozen at its first value. RTL starts the gesture on the
+    // right edge instead, so the direction flips with it.
+    val navSwipeDismiss = when {
+        LocalLayoutDirection.current == LayoutDirection.Rtl -> NavSwipeDirection.RightToLeft
+        else -> NavSwipeDirection.LeftToRight
+    }
+    // MiUIX's default transition effect: the incoming page's leading
+    // corners are clipped to the screen's own corner radius while it
+    // slides in, and the outgoing page dims by half. The backdrop is the
+    // page background: the card-ish part of the motion (and the reveal
+    // during an edge swipe) shows it instead of whatever sits behind the
+    // host.
+    val navSystemCornerRadius = rememberNavSystemCornerRadius()
+    val navBackground = pageBackground()
+    val navEffects = remember(navSystemCornerRadius, navBackground) {
+        NavDisplayEffects(
+            cornerClipRadius = navSystemCornerRadius,
+            backdropColor = navBackground,
+        )
+    }
+
+    // `modifier` is NOT optional here: NavDisplayLayout turns this
+    // modifier into the transition host itself, and it measures the host
+    // with `onSizeChanged` to drive the slide distance. Without
+    // `fillMaxSize` the host wraps its content instead of filling the
+    // screen, and the entering translation is computed from a size the
+    // layout does not actually have.
+    NavDisplay(
+        backStack = backStack,
+        modifier = Modifier.fillMaxSize(),
+        effects = navEffects,
+    ) {
+        // The stack bottom has no previous page to go back to, so it
+        // gets no edge-swipe gesture.
+        entry<SettingsRoute.Root>(swipeDismiss = NavSwipeDirection.None) {
+            SettingsPage(
+                listState = listState,
+                header = { scrolled ->
+                    PageHeader(strings.settings, scrolled)
+                },
+            ) {
+                minusGroupItems(
+                        title = null,
+                        rows = buildList {
+                            add { _, _, shape ->
+                                MinusTile(shape) {
+                                    Row(
+                                        Modifier.padding(18.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .size(60.dp)
+                                                .clip(CircleShape)
+                                                .clickable { showAvatarPicker = true },
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    avatarIcon(settings.avatar)
+                                                        ?: deviceIcon(local.deviceType),
+                                                    contentDescription = strings.changeAvatar,
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.size(30.dp),
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(16.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                settings.alias.ifEmpty { local.alias },
+                                                style = MaterialTheme.typography.titleLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                "${local.deviceModel ?: strings.thisDevice} · " +
+                                                    strings.tapAvatarToChange,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme
+                                                    .onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        settings.alias.ifEmpty { local.alias },
-                                        style = MaterialTheme.typography.titleLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        "${local.deviceModel ?: strings.thisDevice} · " +
-                                            strings.tapAvatarToChange,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme
-                                            .onSurfaceVariant,
-                                    )
-                                }
                             }
-                        }
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Badge,
-                            title = strings.deviceName,
-                            value = settings.alias.ifEmpty { local.alias },
-                            expanded = expandedPicker == "name",
-                            onClick = { togglePicker("name") },
-                        )
-                    }
-                    if (expandedPicker == "name") {
-                        add { _, _, shape ->
-                            MinusTile(shape) {
-                                Column(
-                                    Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    OutlinedTextField(
-                                        value = aliasText,
-                                        onValueChange = { aliasText = it },
-                                        label = { Text(strings.deviceNameAlias) },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    Button(
-                                        onClick = {
-                                            controller.updateSettings(
-                                                settings.copy(
-                                                    alias = aliasText.trim(),
-                                                ),
+                            // The editor panel is a SEGMENT of the group
+                            // (see MinusExpandableRow): the header drops to a
+                            // 4dp seam while it is open and the panel takes
+                            // over the group's 20dp bottom corner when this
+                            // row was the group's last one.
+                            add { index, count, _ ->
+                                MinusExpandableRow(
+                                    index = index,
+                                    count = count,
+                                    expanded = expandedPicker == "name",
+                                    header = { shape ->
+                                        MinusNavRow(
+                                            shape = shape,
+                                            icon = MaterialSymbols.OutlinedFilled.Badge,
+                                            title = strings.deviceName,
+                                            value = settings.alias.ifEmpty { local.alias },
+                                            expanded = expandedPicker == "name",
+                                            onClick = { togglePicker("name") },
+                                        )
+                                    },
+                                ) { groupEnd ->
+                                    MinusTile(minusSegmentShape(first = false, last = groupEnd)) {
+                                        Column(
+                                            Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = aliasText,
+                                                onValueChange = { aliasText = it },
+                                                label = { Text(strings.deviceNameAlias) },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
                                             )
-                                            expandedPicker = null
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) { Text(strings.saveName) }
+                                            LsexButton(
+                                                onClick = {
+                                                    controller.updateSettings(
+                                                        settings.copy(
+                                                            alias = aliasText.trim(),
+                                                        ),
+                                                    )
+                                                    expandedPicker = null
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) { Text(strings.saveName) }
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Smartphone,
-                            title = strings.deviceModel,
-                            value = settings.deviceModel
-                                .ifEmpty { platformDeviceModel() ?: "—" },
-                            expanded = expandedPicker == "model",
-                            onClick = { togglePicker("model") },
-                        )
-                    }
-                    if (expandedPicker == "model") {
-                        add { _, _, shape ->
-                            MinusTile(shape) {
-                                Column(
-                                    Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    OutlinedTextField(
-                                        value = modelText,
-                                        onValueChange = { modelText = it },
-                                        label = {
-                                            Text(strings.deviceModelHint)
-                                        },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    Button(
-                                        onClick = {
-                                            controller.updateSettings(
-                                                settings.copy(
-                                                    deviceModel = modelText.trim(),
-                                                ),
+                            // The panel hangs off the header row; see the
+                            // "Device name" picker above for why.
+                            add { index, count, _ ->
+                                MinusExpandableRow(
+                                    index = index,
+                                    count = count,
+                                    expanded = expandedPicker == "model",
+                                    header = { shape ->
+                                        MinusNavRow(
+                                            shape = shape,
+                                            icon = MaterialSymbols.OutlinedFilled.Smartphone,
+                                            title = strings.deviceModel,
+                                            value = settings.deviceModel
+                                                .ifEmpty { platformDeviceModel() ?: "—" },
+                                            expanded = expandedPicker == "model",
+                                            onClick = { togglePicker("model") },
+                                        )
+                                    },
+                                ) { groupEnd ->
+                                    MinusTile(minusSegmentShape(first = false, last = groupEnd)) {
+                                        Column(
+                                            Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = modelText,
+                                                onValueChange = { modelText = it },
+                                                label = {
+                                                    Text(strings.deviceModelHint)
+                                                },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
                                             )
-                                            expandedPicker = null
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) { Text(strings.saveModel) }
+                                            LsexButton(
+                                                onClick = {
+                                                    controller.updateSettings(
+                                                        settings.copy(
+                                                            deviceModel = modelText.trim(),
+                                                        ),
+                                                    )
+                                                    expandedPicker = null
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) { Text(strings.saveModel) }
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Info,
-                            title = strings.deviceType,
-                            value = deviceTypeOptions
-                                .firstOrNull { it.first == settings.deviceType }
-                                ?.second ?: "Automatic",
-                            expanded = expandedPicker == "type",
-                            onClick = { togglePicker("type") },
-                        )
-                    }
-                    if (expandedPicker == "type") {
-                        deviceTypeOptions.forEach { (value, label) ->
-                            add { _, _, shape ->
-                                MinusSelectableRow(
-                                    shape = shape,
-                                    label = label,
-                                    selected = settings.deviceType == value,
-                                    onClick = {
+                            // One expandable section holds the whole option
+                            // list: the options are the group's next segments,
+                            // so they follow its seams and its end corner
+                            // instead of forming a card of their own.
+                            add { index, count, _ ->
+                                MinusPickerRow(
+                                    index = index,
+                                    count = count,
+                                    expanded = expandedPicker == "type",
+                                    icon = MaterialSymbols.OutlinedFilled.Info,
+                                    title = strings.deviceType,
+                                    value = deviceTypeOptions
+                                        .firstOrNull { it.first == settings.deviceType }
+                                        ?.second ?: "Automatic",
+                                    onClick = { togglePicker("type") },
+                                    options = deviceTypeOptions,
+                                    selectedValue = settings.deviceType,
+                                    onSelect = { value ->
                                         controller.updateSettings(
                                             settings.copy(deviceType = value),
                                         )
@@ -4939,319 +5680,342 @@ internal fun SettingsScreen(
                                     },
                                 )
                             }
-                        }
-                    }
-                    // Identity edits only take effect when the server
-                    // restarts (peers keep seeing the announced values).
-                    val identityDirty =
-                        (settings.alias.isNotBlank() &&
-                            settings.alias != local.alias) ||
-                            settings.deviceModel.ifEmpty {
-                                platformDeviceModel() ?: ""
-                            } != (local.deviceModel ?: "") ||
-                            settings.deviceType.ifEmpty {
-                                platformDeviceType().name
-                            } != (local.deviceType?.name ?: "")
-                    if (identityDirty) {
-                        add { _, _, shape ->
-                            MinusTile(shape) {
-                                Row(
-                                    Modifier.padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    MinusLeadingIcon(
-                                        MaterialSymbols.OutlinedFilled.Restart_alt,
-                                        true,
-                                    )
-                                    Spacer(Modifier.width(16.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(strings.restartServerToApply,
-                                            style = MaterialTheme.typography
-                                                .bodyMedium,
-                                        )
-                                        Text(
-                                            strings.identityAnnouncedNote,
-                                            style = MaterialTheme.typography
-                                                .bodySmall,
-                                            color = MaterialTheme.colorScheme
-                                                .onSurfaceVariant,
-                                        )
+                            // Identity edits only take effect when the server
+                            // restarts (peers keep seeing the announced values).
+                            val identityDirty =
+                                (settings.alias.isNotBlank() &&
+                                    settings.alias != local.alias) ||
+                                    settings.deviceModel.ifEmpty {
+                                        platformDeviceModel() ?: ""
+                                    } != (local.deviceModel ?: "") ||
+                                    settings.deviceType.ifEmpty {
+                                        platformDeviceType().name
+                                    } != (local.deviceType?.name ?: "")
+                            if (identityDirty) {
+                                add { _, _, shape ->
+                                    MinusTile(shape) {
+                                        Row(
+                                            Modifier.padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            MinusLeadingIcon(
+                                                MaterialSymbols.OutlinedFilled.Restart_alt,
+                                                true,
+                                            )
+                                            Spacer(Modifier.width(16.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(strings.restartServerToApply,
+                                                    style = MaterialTheme.typography
+                                                        .bodyMedium,
+                                                )
+                                                Text(
+                                                    strings.identityAnnouncedNote,
+                                                    style = MaterialTheme.typography
+                                                        .bodySmall,
+                                                    color = MaterialTheme.colorScheme
+                                                        .onSurfaceVariant,
+                                                )
+                                            }
+                                            Spacer(Modifier.width(12.dp))
+                                            LsexButton(
+                                                onClick = { controller.restartServer() },
+                                            ) { Text(strings.restart) }
+                                        }
                                     }
-                                    Spacer(Modifier.width(12.dp))
-                                    Button(
-                                        onClick = { controller.restartServer() },
-                                    ) { Text(strings.restart) }
                                 }
                             }
-                        }
-                    }
-                },
-                keyPrefix = "s1",
-            )
-        }
-        if (subpage == null) {
-            minusGroupItems(
-                title = null,
-                rows = buildList {
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Tune,
-                            title = strings.general,
-                            onClick = { subpage = "general" },
-                        )
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Download,
-                            title = strings.receive,
-                            onClick = { subpage = "receive" },
-                        )
-                    }
-                    if (advanced) {
-                        add { _, _, shape ->
-                            MinusNavRow(
-                                shape = shape,
-                                icon = MaterialSymbols.OutlinedFilled.Upload,
-                                title = strings.sending,
-                                onClick = { subpage = "sending" },
-                            )
-                        }
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Hub,
-                            title = strings.connection,
-                            onClick = { subpage = "connection" },
-                        )
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Language,
-                            title = strings.network,
-                            onClick = { subpage = "network" },
-                        )
-                    }
-                    if (settings.favorites.isNotEmpty() ||
-                        settings.favoriteDevices.isNotEmpty()
-                    ) {
-                        add { _, _, shape ->
-                            MinusNavRow(
-                                shape = shape,
-                                icon = MaterialSymbols.OutlinedFilled.Star,
-                                title = strings.favorites,
-                                onClick = { subpage = "favorites" },
-                            )
-                        }
-                    }
-                    if (platformDeviceType() == DeviceType.desktop) {
-                        add { _, _, shape ->
-                            MinusNavRow(
-                                shape = shape,
-                                icon = MaterialSymbols.OutlinedFilled.Desktop_windows,
-                                title = strings.desktop,
-                                onClick = { subpage = "desktop" },
-                            )
-                        }
-                    }
-                },
-                keyPrefix = "snav",
-            )
-        }
-
-        // ── General ──
-        if (subpage == "general") {
-        minusGroupItems(
-                title = strings.general,
-                rows = buildList {
-                    add { _, _, shape ->
-                        // Appearance, laid out like Minus's appearance
-                        // screen: mode group, then the "Color scheme"
-                        // header over the morphing swatch row.
-                        MinusTile(shape) {
-                            Column(
-                                Modifier.padding(vertical = 16.dp),
-                                verticalArrangement =
-                                    Arrangement.spacedBy(16.dp),
+                        },
+                        keyPrefix = "s1",
+                    )
+                    minusGroupItems(
+                        title = null,
+                        rows = buildList {
+                            add { _, _, shape ->
+                                MinusNavRow(
+                                    shape = shape,
+                                    icon = MaterialSymbols.OutlinedFilled.Tune,
+                                    title = strings.general,
+                                    onClick = { backStack.add(SettingsRoute.General) },
+                                )
+                            }
+                            add { _, _, shape ->
+                                MinusNavRow(
+                                    shape = shape,
+                                    icon = MaterialSymbols.OutlinedFilled.Download,
+                                    title = strings.receive,
+                                    onClick = { backStack.add(SettingsRoute.Receive) },
+                                )
+                            }
+                            if (advanced) {
+                                add { _, _, shape ->
+                                    MinusNavRow(
+                                        shape = shape,
+                                        icon = MaterialSymbols.OutlinedFilled.Upload,
+                                        title = strings.sending,
+                                        onClick = { backStack.add(SettingsRoute.Sending) },
+                                    )
+                                }
+                            }
+                            add { _, _, shape ->
+                                MinusNavRow(
+                                    shape = shape,
+                                    icon = MaterialSymbols.OutlinedFilled.Hub,
+                                    title = strings.connection,
+                                    onClick = { backStack.add(SettingsRoute.Connection) },
+                                )
+                            }
+                            add { _, _, shape ->
+                                MinusNavRow(
+                                    shape = shape,
+                                    icon = MaterialSymbols.OutlinedFilled.Language,
+                                    title = strings.network,
+                                    onClick = { backStack.add(SettingsRoute.Network) },
+                                )
+                            }
+                            if (settings.favorites.isNotEmpty() ||
+                                settings.favoriteDevices.isNotEmpty()
                             ) {
-                                Row(
-                                    Modifier.padding(horizontal = 16.dp),
-                                    verticalAlignment =
-                                        Alignment.CenterVertically,
-                                ) {
-                                    MinusLeadingIcon(
-                                        MaterialSymbols.OutlinedFilled
-                                            .Palette,
-                                        false,
-                                    )
-                                    Spacer(Modifier.width(16.dp))
-                                    Text(strings.appearance,
-                                        style = MaterialTheme.typography
-                                            .bodyMediumEmphasized,
+                                add { _, _, shape ->
+                                    MinusNavRow(
+                                        shape = shape,
+                                        icon = MaterialSymbols.OutlinedFilled.Star,
+                                        title = strings.favorites,
+                                        onClick = { backStack.add(SettingsRoute.Favorites) },
                                     )
                                 }
-                                Column(
-                                    Modifier.padding(horizontal = 16.dp),
-                                ) {
-                                    MinusThemeModeGroup(
-                                        selectedIndex =
-                                            when (settings.themeMode) {
-                                                "light" -> 1
-                                                "dark" -> 2
-                                                else -> 0
-                                            },
-                                        onSelect = { index ->
-                                            controller.updateSettings(
-                                                settings.copy(
-                                                    themeMode = listOf(
-                                                        "system",
-                                                        "light",
-                                                        "dark",
-                                                    )[index],
-                                                ),
-                                            )
-                                        },
+                            }
+                            if (platformDeviceType() == DeviceType.desktop) {
+                                add { _, _, shape ->
+                                    MinusNavRow(
+                                        shape = shape,
+                                        icon = MaterialSymbols.OutlinedFilled.Desktop_windows,
+                                        title = strings.desktop,
+                                        onClick = { backStack.add(SettingsRoute.Desktop) },
                                     )
                                 }
-                                Column(
-                                    verticalArrangement =
-                                        Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(strings.colorScheme,
-                                        style = MaterialTheme.typography
-                                            .labelMedium,
-                                        color = MaterialTheme.colorScheme
-                                            .onSurfaceVariant,
-                                        modifier = Modifier.padding(
-                                            horizontal = 16.dp,
-                                        ),
-                                    )
-                                    val darkNow =
-                                        when (settings.themeMode) {
-                                            "light" -> false
-                                            "dark" -> true
-                                            else -> isSystemInDarkTheme()
-                                        }
-                                    LazyRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentPadding = PaddingValues(
-                                            horizontal = 16.dp,
-                                        ),
-                                        horizontalArrangement =
-                                            Arrangement.spacedBy(12.dp),
+                            }
+                        },
+                        keyPrefix = "snav",
+                    )
+                minusGroupItems(
+                        title = null,
+                        rows = listOf { _, _, shape ->
+                            MinusNavRow(
+                                shape = shape,
+                                icon = MaterialSymbols.OutlinedFilled
+                                    .Volunteer_activism,
+                                title = strings.donate,
+                                subtitle = strings.supportProject,
+                                onClick = { openSettingsPage(SettingsRoute.Donate) },
+                            )
+                        },
+                        keyPrefix = "s9",
+                    )
+                    minusGroupItems(
+                        title = null,
+                        rows = listOf { _, _, shape ->
+                            MinusNavRow(
+                                shape = shape,
+                                icon = MaterialSymbols.OutlinedFilled.Share,
+                                title = strings.shareLsex,
+                                subtitle = strings.shareAppSubtitle,
+                                onClick = { openSettingsPage(SettingsRoute.ShareApp) },
+                            )
+                        },
+                        keyPrefix = "s10",
+                    )
+            }
+        }
+        entry<SettingsRoute.General>(swipeDismiss = navSwipeDismiss) {
+            SettingsPage(
+                header = { scrolled ->
+                    PageHeader(strings.general, scrolled) { backStack.removeLastOrNull() }
+                },
+            ) {
+                minusGroupItems(
+                        title = strings.general,
+                        rows = buildList {
+                            add { _, _, shape ->
+                                // Appearance, laid out like Minus's appearance
+                                // screen: mode group, then the "Color scheme"
+                                // header over the morphing swatch row.
+                                MinusTile(shape) {
+                                    Column(
+                                        Modifier.padding(vertical = 16.dp),
+                                        verticalArrangement =
+                                            Arrangement.spacedBy(16.dp),
                                     ) {
-                                        items(
-                                            listOf("brand") +
-                                                MinusColorSchemeIds +
-                                                listOf("mono"),
-                                        ) { id ->
-                                            val swatchScheme = when (id) {
-                                                "brand" -> if (darkNow) {
-                                                    DarkScheme
-                                                } else {
-                                                    LightScheme
-                                                }
-                                                "mono" -> if (darkNow) {
-                                                    MonoDarkScheme
-                                                } else {
-                                                    MonoLightScheme
-                                                }
-                                                else -> minusColorScheme(
-                                                    id, darkNow,
-                                                ) ?: if (darkNow) {
-                                                    DarkScheme
-                                                } else {
-                                                    LightScheme
-                                                }
-                                            }
-                                            MinusSwatch(
-                                                scheme = swatchScheme,
-                                                selected =
-                                                    settings.colorMode == id ||
-                                                        (id == "brand" &&
-                                                            settings
-                                                                .colorMode ==
-                                                                "dynamic"),
-                                                onClick = {
-                                                    controller
-                                                        .updateSettings(
-                                                            settings.copy(
-                                                                colorMode = id,
-                                                            ),
-                                                        )
+                                        Row(
+                                            Modifier.padding(horizontal = 16.dp),
+                                            verticalAlignment =
+                                                Alignment.CenterVertically,
+                                        ) {
+                                            MinusLeadingIcon(
+                                                MaterialSymbols.OutlinedFilled
+                                                    .Palette,
+                                                false,
+                                            )
+                                            Spacer(Modifier.width(16.dp))
+                                            Text(strings.appearance,
+                                                style = MaterialTheme.typography
+                                                    .bodyMediumEmphasized,
+                                            )
+                                        }
+                                        Column(
+                                            Modifier.padding(horizontal = 16.dp),
+                                        ) {
+                                            MinusThemeModeGroup(
+                                                selectedIndex =
+                                                    when (settings.themeMode) {
+                                                        "light" -> 1
+                                                        "dark" -> 2
+                                                        else -> 0
+                                                    },
+                                                onSelect = { index ->
+                                                    controller.updateSettings(
+                                                        settings.copy(
+                                                            themeMode = listOf(
+                                                                "system",
+                                                                "light",
+                                                                "dark",
+                                                            )[index],
+                                                        ),
+                                                    )
                                                 },
                                             )
                                         }
+                                        Column(
+                                            verticalArrangement =
+                                                Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(strings.colorScheme,
+                                                style = MaterialTheme.typography
+                                                    .labelMedium,
+                                                color = MaterialTheme.colorScheme
+                                                    .onSurfaceVariant,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 16.dp,
+                                                ),
+                                            )
+                                            val darkNow =
+                                                when (settings.themeMode) {
+                                                    "light" -> false
+                                                    "dark" -> true
+                                                    else -> isSystemInDarkTheme()
+                                                }
+                                            LazyRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                contentPadding = PaddingValues(
+                                                    horizontal = 16.dp,
+                                                ),
+                                                horizontalArrangement =
+                                                    Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                items(
+                                                    listOf("brand") +
+                                                        MinusColorSchemeIds +
+                                                        listOf("mono"),
+                                                ) { id ->
+                                                    val swatchScheme = when (id) {
+                                                        "brand" -> if (darkNow) {
+                                                            DarkScheme
+                                                        } else {
+                                                            LightScheme
+                                                        }
+                                                        "mono" -> if (darkNow) {
+                                                            MonoDarkScheme
+                                                        } else {
+                                                            MonoLightScheme
+                                                        }
+                                                        else -> minusColorScheme(
+                                                            id, darkNow,
+                                                        ) ?: if (darkNow) {
+                                                            DarkScheme
+                                                        } else {
+                                                            LightScheme
+                                                        }
+                                                    }
+                                                    MinusSwatch(
+                                                        scheme = swatchScheme,
+                                                        selected =
+                                                            settings.colorMode == id ||
+                                                                (id == "brand" &&
+                                                                    settings
+                                                                        .colorMode ==
+                                                                        "dynamic"),
+                                                        onClick = {
+                                                            controller
+                                                                .updateSettings(
+                                                                    settings.copy(
+                                                                        colorMode = id,
+                                                                    ),
+                                                                )
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
-                    }
-                    add { index, count, _ ->
-                        // Minus's Material You toggle: wallpaper colors
-                        // apply to the brand scheme only.
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Palette,
-                            title = strings.materialYou,
-                            subtitle = strings.wallpaperColorsNote,
-                            checked = settings.dynamicColor ||
-                                settings.colorMode == "dynamic",
-                            onCheckedChange = { on ->
-                                controller.updateSettings(
-                                    settings.copy(
-                                        dynamicColor = on,
-                                        colorMode = if (!on &&
-                                            settings.colorMode == "dynamic"
-                                        ) {
-                                            "brand"
-                                        } else {
-                                            settings.colorMode
-                                        },
-                                    ),
+                            add { index, count, _ ->
+                                // Minus's Material You toggle: wallpaper colors
+                                // apply to the brand scheme only.
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Palette,
+                                    title = strings.materialYou,
+                                    subtitle = strings.wallpaperColorsNote,
+                                    checked = settings.dynamicColor ||
+                                        settings.colorMode == "dynamic",
+                                    onCheckedChange = { on ->
+                                        controller.updateSettings(
+                                            settings.copy(
+                                                dynamicColor = on,
+                                                colorMode = if (!on &&
+                                                    settings.colorMode == "dynamic"
+                                                ) {
+                                                    "brand"
+                                                } else {
+                                                    settings.colorMode
+                                                },
+                                            ),
+                                        )
+                                    },
                                 )
-                            },
-                        )
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Visibility,
-                            title = strings.showHiddenFilesLabel,
-                            subtitle = strings.inFileBrowser,
-                            checked = settings.showHiddenFiles,
-                            onCheckedChange = { on ->
-                                controller.updateSettings(
-                                    settings.copy(showHiddenFiles = on),
+                            }
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Visibility,
+                                    title = strings.showHiddenFilesLabel,
+                                    subtitle = strings.inFileBrowser,
+                                    checked = settings.showHiddenFiles,
+                                    onCheckedChange = { on ->
+                                        controller.updateSettings(
+                                            settings.copy(showHiddenFiles = on),
+                                        )
+                                    },
                                 )
-                            },
-                        )
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Language,
-                            title = strings.language,
-                            value = languageOptions
-                                .firstOrNull { it.first == settings.language }
-                                ?.second ?: "System",
-                            expanded = expandedPicker == "language",
-                            onClick = { togglePicker("language") },
-                        )
-                    }
-                    if (expandedPicker == "language") {
-                        languageOptions.forEach { (value, label) ->
-                            add { _, _, shape ->
-                                MinusSelectableRow(
-                                    shape = shape,
-                                    label = label,
-                                    selected = settings.language == value,
-                                    onClick = {
+                            }
+                            // The options are the group's next segments; see
+                            // the "Device type" picker above.
+                            add { index, count, _ ->
+                                MinusPickerRow(
+                                    index = index,
+                                    count = count,
+                                    expanded = expandedPicker == "language",
+                                    icon = MaterialSymbols.OutlinedFilled.Language,
+                                    title = strings.language,
+                                    value = languageOptions
+                                        .firstOrNull { it.first == settings.language }
+                                        ?.second ?: "System",
+                                    onClick = { togglePicker("language") },
+                                    options = languageOptions,
+                                    selectedValue = settings.language,
+                                    onSelect = { value ->
                                         controller.updateSettings(
                                             settings.copy(language = value),
                                         )
@@ -5259,441 +6023,455 @@ internal fun SettingsScreen(
                                     },
                                 )
                             }
-                        }
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Animation,
-                            title = strings.animations,
-                            subtitle = strings.splashAndMotion,
-                            checked = settings.enableAnimations,
-                            onCheckedChange = {
-                                controller.updateSettings(
-                                    settings.copy(enableAnimations = it),
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Animation,
+                                    title = strings.animations,
+                                    subtitle = strings.splashAndMotion,
+                                    checked = settings.enableAnimations,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(enableAnimations = it),
+                                        )
+                                    },
+                                )
+                            }
+                            if (supportsQuickShareTile()) {
+                                add { _, _, shape ->
+                                    MinusTile(shape) {
+                                        Row(
+                                            Modifier.padding(
+                                                horizontal = 16.dp, vertical = 12.dp,
+                                            ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            MinusLeadingIcon(
+                                                MaterialSymbols.OutlinedFilled.Share,
+                                                false,
+                                            )
+                                            Spacer(Modifier.width(16.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(strings.quickShareTile,
+                                                    style = MaterialTheme.typography
+                                                        .bodyMediumEmphasized,
+                                                )
+                                                Text(
+                                                    strings.quickTileNote,
+                                                    style = MaterialTheme.typography
+                                                        .bodySmall,
+                                                    color = MaterialTheme.colorScheme
+                                                        .onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Tune,
+                                    title = strings.advancedSettings,
+                                    subtitle = strings.advancedSectionsNote,
+                                    checked = advanced,
+                                    onCheckedChange = { advanced = it },
+                                )
+                            }
+                        },
+                        keyPrefix = "s2",
+                    )
+            }
+        }
+        entry<SettingsRoute.Desktop>(swipeDismiss = navSwipeDismiss) {
+            SettingsPage(
+                header = { scrolled ->
+                    PageHeader(strings.desktop, scrolled) { backStack.removeLastOrNull() }
+                },
+            ) {
+                if (platformDeviceType() == DeviceType.desktop) {
+                minusGroupItems(
+                        title = strings.desktop,
+                        rows = listOf(
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Push_pin,
+                                    title = strings.alwaysOnTop,
+                                    checked = settings.alwaysOnTop,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(alwaysOnTop = it),
+                                        )
+                                    },
                                 )
                             },
-                        )
-                    }
-                    if (supportsQuickShareTile()) {
-                        add { _, _, shape ->
-                            MinusTile(shape) {
-                                Row(
-                                    Modifier.padding(
-                                        horizontal = 16.dp, vertical = 12.dp,
-                                    ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    MinusLeadingIcon(
-                                        MaterialSymbols.OutlinedFilled.Share,
-                                        false,
-                                    )
-                                    Spacer(Modifier.width(16.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(strings.quickShareTile,
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Save,
+                                    title = strings.saveWindowPlacement,
+                                    checked = settings.saveWindowPlacement,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(saveWindowPlacement = it),
+                                        )
+                                    },
+                                )
+                            },
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Web_asset,
+                                    title = strings.minimizeToTray,
+                                    checked = settings.minimizeToTray,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(minimizeToTray = it),
+                                        )
+                                    },
+                                )
+                            },
+                        ),
+                        keyPrefix = "s3",
+                    )
+                }
+            }
+        }
+        entry<SettingsRoute.Receive>(swipeDismiss = navSwipeDismiss) {
+            SettingsPage(
+                header = { scrolled ->
+                    PageHeader(strings.receive, scrolled) { backStack.removeLastOrNull() }
+                },
+            ) {
+                minusGroupItems(
+                        title = strings.receive,
+                        rows = buildList {
+                            add { _, _, shape ->
+                                MinusTile(shape) {
+                                    Column(
+                                        Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(strings.quickSave,
                                             style = MaterialTheme.typography
                                                 .bodyMediumEmphasized,
                                         )
                                         Text(
-                                            strings.quickTileNote,
-                                            style = MaterialTheme.typography
-                                                .bodySmall,
+                                            strings.quickSaveNote,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme
                                                 .onSurfaceVariant,
+                                        )
+                                        QuickSaveConnectedGroup(
+                                            options = listOf("Off", "Favorites", "Everyone"),
+                                            selectedIndex = when {
+                                                settings.quickSave -> 2
+                                                settings.autoAcceptFavorites -> 1
+                                                else -> 0
+                                            },
+                                            onSelect = { index ->
+                                                controller.updateSettings(
+                                                    settings.copy(
+                                                        quickSave = index == 2,
+                                                        autoAcceptFavorites = index == 1,
+                                                    ),
+                                                )
+                                            },
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Tune,
-                            title = strings.advancedSettings,
-                            subtitle = strings.advancedSectionsNote,
-                            checked = advanced,
-                            onCheckedChange = { advanced = it },
-                        )
-                    }
-                },
-                keyPrefix = "s2",
-            )
-        }
-
-        // ── Desktop (window behaviour) ──
-        if (platformDeviceType() == DeviceType.desktop && subpage == "desktop") {
-            minusGroupItems(
-                    title = strings.desktop,
-                    rows = listOf(
-                        { index: Int, count: Int, _: RoundedCornerShape ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Push_pin,
-                                title = strings.alwaysOnTop,
-                                checked = settings.alwaysOnTop,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(alwaysOnTop = it),
-                                    )
-                                },
-                            )
-                        },
-                        { index: Int, count: Int, _: RoundedCornerShape ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Save,
-                                title = strings.saveWindowPlacement,
-                                checked = settings.saveWindowPlacement,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(saveWindowPlacement = it),
-                                    )
-                                },
-                            )
-                        },
-                        { index: Int, count: Int, _: RoundedCornerShape ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Web_asset,
-                                title = strings.minimizeToTray,
-                                checked = settings.minimizeToTray,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(minimizeToTray = it),
-                                    )
-                                },
-                            )
-                        },
-                    ),
-                    keyPrefix = "s3",
-                )
-        }
-
-        // ── Receive ──
-        if (subpage == "receive") {
-        minusGroupItems(
-                title = strings.receive,
-                rows = buildList {
-                    add { _, _, shape ->
-                        MinusTile(shape) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(strings.quickSave,
-                                    style = MaterialTheme.typography
-                                        .bodyMediumEmphasized,
-                                )
-                                Text(
-                                    strings.quickSaveNote,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme
-                                        .onSurfaceVariant,
-                                )
-                                QuickSaveConnectedGroup(
-                                    options = listOf("Off", "Favorites", "Everyone"),
-                                    selectedIndex = when {
-                                        settings.quickSave -> 2
-                                        settings.autoAcceptFavorites -> 1
-                                        else -> 0
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Pin,
+                                    title = strings.requirePin,
+                                    subtitle = if (settings.pin.isNotEmpty()) {
+                                        "Senders must enter your PIN (set in Network)"
+                                    } else {
+                                        strings.anyoneCanOffer
                                     },
-                                    onSelect = { index ->
+                                    checked = settings.pin.isNotEmpty(),
+                                    onCheckedChange = { enabled ->
                                         controller.updateSettings(
                                             settings.copy(
-                                                quickSave = index == 2,
-                                                autoAcceptFavorites = index == 1,
+                                                pin = if (enabled) {
+                                                    settings.pin.ifEmpty { "1234" }
+                                                } else {
+                                                    ""
+                                                },
                                             ),
                                         )
                                     },
                                 )
                             }
-                        }
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Pin,
-                            title = strings.requirePin,
-                            subtitle = if (settings.pin.isNotEmpty()) {
-                                "Senders must enter your PIN (set in Network)"
-                            } else {
-                                strings.anyoneCanOffer
-                            },
-                            checked = settings.pin.isNotEmpty(),
-                            onCheckedChange = { enabled ->
-                                controller.updateSettings(
-                                    settings.copy(
-                                        pin = if (enabled) {
-                                            settings.pin.ifEmpty { "1234" }
-                                        } else {
-                                            ""
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Photo_library,
+                                    title = strings.saveToGallery,
+                                    subtitle = strings.photosVideosGalleryNote,
+                                    checked = settings.saveToGallery,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(saveToGallery = it),
+                                        )
+                                    },
+                                )
+                            }
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Done_all,
+                                    title = strings.autoFinish,
+                                    subtitle = strings.autoFinishNote,
+                                    checked = settings.autoFinish,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(autoFinish = it),
+                                        )
+                                    },
+                                )
+                            }
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.History,
+                                    title = strings.saveToHistory,
+                                    checked = settings.saveToHistory,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(saveToHistory = it),
+                                        )
+                                    },
+                                )
+                            }
+                            if (advanced) {
+                                add { index, count, _ ->
+                                    MinusSwitchRow(
+                                        index = index,
+                                        count = count,
+                                        icon = MaterialSymbols.OutlinedFilled.Verified,
+                                        title = strings.verifyChecksums,
+                                        subtitle = strings.verifyChecksumsNote,
+                                        checked = settings.verifyChecksums,
+                                        onCheckedChange = {
+                                            controller.updateSettings(
+                                                settings.copy(verifyChecksums = it),
+                                            )
                                         },
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Photo_library,
-                            title = strings.saveToGallery,
-                            subtitle = strings.photosVideosGalleryNote,
-                            checked = settings.saveToGallery,
-                            onCheckedChange = {
-                                controller.updateSettings(
-                                    settings.copy(saveToGallery = it),
-                                )
-                            },
-                        )
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Done_all,
-                            title = strings.autoFinish,
-                            subtitle = strings.autoFinishNote,
-                            checked = settings.autoFinish,
-                            onCheckedChange = {
-                                controller.updateSettings(
-                                    settings.copy(autoFinish = it),
-                                )
-                            },
-                        )
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.History,
-                            title = strings.saveToHistory,
-                            checked = settings.saveToHistory,
-                            onCheckedChange = {
-                                controller.updateSettings(
-                                    settings.copy(saveToHistory = it),
-                                )
-                            },
-                        )
-                    }
-                    if (advanced) {
-                        add { index, count, _ ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Verified,
-                                title = strings.verifyChecksums,
-                                subtitle = strings.verifyChecksumsNote,
-                                checked = settings.verifyChecksums,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(verifyChecksums = it),
                                     )
-                                },
-                            )
-                        }
-                    }
-                    add { _, _, shape ->
-                        MinusTile(shape) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(strings.destinationFolder,
-                                    style = MaterialTheme.typography
-                                        .bodyMediumEmphasized,
-                                )
-                                if (usesSafDestination()) {
-                                    Text(
-                                        if (settings.destinationTreeUri.isEmpty()) {
-                                            "Downloads (default)"
-                                        } else {
-                                            "Custom folder (picked with " +
-                                                "the system picker)"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme
-                                            .onSurfaceVariant,
-                                    )
-                                    Row(
-                                        horizontalArrangement =
-                                            Arrangement.spacedBy(8.dp),
+                                }
+                            }
+                            add { _, _, shape ->
+                                MinusTile(shape) {
+                                    Column(
+                                        Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Button(onClick = destinationPicker) {
-                                            Text(strings.chooseFolder)
-                                        }
-                                        if (settings.destinationTreeUri
-                                                .isNotEmpty()
-                                        ) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    controller.updateSettings(
-                                                        settings.copy(
-                                                            destinationTreeUri = "",
-                                                        ),
-                                                    )
+                                        Text(strings.destinationFolder,
+                                            style = MaterialTheme.typography
+                                                .bodyMediumEmphasized,
+                                        )
+                                        if (usesSafDestination()) {
+                                            Text(
+                                                if (settings.destinationTreeUri.isEmpty()) {
+                                                    "Downloads (default)"
+                                                } else {
+                                                    "Custom folder (picked with " +
+                                                        "the system picker)"
                                                 },
-                                            ) { Text(strings.useDownloads) }
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme
+                                                    .onSurfaceVariant,
+                                            )
+                                            Row(
+                                                horizontalArrangement =
+                                                    Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                LsexButton(onClick = destinationPicker) {
+                                                    Text(strings.chooseFolder)
+                                                }
+                                                if (settings.destinationTreeUri
+                                                        .isNotEmpty()
+                                                ) {
+                                                    LsexOutlinedButton(
+                                                        onClick = {
+                                                            controller.updateSettings(
+                                                                settings.copy(
+                                                                    destinationTreeUri = "",
+                                                                ),
+                                                            )
+                                                        },
+                                                    ) { Text(strings.useDownloads) }
+                                                }
+                                            }
+                                        } else {
+                                            OutlinedTextField(
+                                                value = destinationText,
+                                                onValueChange = { destinationText = it },
+                                                label = { Text(strings.destinationFolderPath) },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Row(
+                                                horizontalArrangement =
+                                                    Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                LsexOutlinedButton(onClick = destinationPicker) {
+                                                    Text(strings.browseEllipsis)
+                                                }
+                                                LsexButton(
+                                                    onClick = {
+                                                        controller.updateSettings(
+                                                            settings.copy(
+                                                                destinationFolder =
+                                                                    destinationText.trim(),
+                                                            ),
+                                                        )
+                                                    },
+                                                ) { Text(strings.saveDestination) }
+                                            }
                                         }
-                                    }
-                                } else {
-                                    OutlinedTextField(
-                                        value = destinationText,
-                                        onValueChange = { destinationText = it },
-                                        label = { Text(strings.destinationFolderPath) },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    Row(
-                                        horizontalArrangement =
-                                            Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        OutlinedButton(onClick = destinationPicker) {
-                                            Text(strings.browseEllipsis)
-                                        }
-                                        Button(
-                                            onClick = {
-                                                controller.updateSettings(
-                                                    settings.copy(
-                                                        destinationFolder =
-                                                            destinationText.trim(),
-                                                    ),
-                                                )
-                                            },
-                                        ) { Text(strings.saveDestination) }
                                     }
                                 }
                             }
-                        }
-                    }
+                        },
+                        keyPrefix = "s4",
+                    )
+            }
+        }
+        entry<SettingsRoute.Sending>(swipeDismiss = navSwipeDismiss) {
+            SettingsPage(
+                header = { scrolled ->
+                    PageHeader(strings.sending, scrolled) { backStack.removeLastOrNull() }
                 },
-                keyPrefix = "s4",
-            )
+            ) {
+                if (advanced) {
+                minusGroupItems(
+                        title = strings.sending,
+                        rows = listOf(
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Link,
+                                    title = strings.autoAcceptWebUploads,
+                                    subtitle = strings.shareViaLinkAutoAcceptNote,
+                                    checked = settings.shareViaLinkAutoAccept,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(
+                                                shareViaLinkAutoAccept = it,
+                                            ),
+                                        )
+                                    },
+                                )
+                            },
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Fingerprint,
+                                    title = strings.createChecksums,
+                                    subtitle = strings.createChecksumsNote,
+                                    checked = settings.createChecksums,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(createChecksums = it),
+                                        )
+                                    },
+                                )
+                            },
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Replay,
+                                    title = strings.retryAutomatically,
+                                    subtitle = strings.autoRetryNote,
+                                    checked = settings.autoRetry,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(autoRetry = it),
+                                        )
+                                    },
+                                )
+                            },
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Bolt,
+                                    title = strings.chunkedTransfers,
+                                    subtitle = strings.chunkedNote,
+                                    checked = settings.chunkedTransfers,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(chunkedTransfers = it),
+                                        )
+                                    },
+                                )
+                            },
+                        ),
+                        keyPrefix = "s5",
+                    )
+                }
+            }
         }
-
-        // ── Sending (advanced) ──
-        if (advanced && subpage == "sending") {
-            minusGroupItems(
-                    title = strings.sending,
-                    rows = listOf(
-                        { index: Int, count: Int, _: RoundedCornerShape ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Link,
-                                title = strings.autoAcceptWebUploads,
-                                subtitle = strings.shareViaLinkAutoAcceptNote,
-                                checked = settings.shareViaLinkAutoAccept,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(
-                                            shareViaLinkAutoAccept = it,
-                                        ),
-                                    )
-                                },
-                            )
-                        },
-                        { index: Int, count: Int, _: RoundedCornerShape ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Fingerprint,
-                                title = strings.createChecksums,
-                                subtitle = strings.createChecksumsNote,
-                                checked = settings.createChecksums,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(createChecksums = it),
-                                    )
-                                },
-                            )
-                        },
-                        { index: Int, count: Int, _: RoundedCornerShape ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Replay,
-                                title = strings.retryAutomatically,
-                                subtitle = strings.autoRetryNote,
-                                checked = settings.autoRetry,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(autoRetry = it),
-                                    )
-                                },
-                            )
-                        },
-                        { index: Int, count: Int, _: RoundedCornerShape ->
-                            MinusSwitchRow(
-                                index = index,
-                                count = count,
-                                icon = MaterialSymbols.OutlinedFilled.Bolt,
-                                title = strings.chunkedTransfers,
-                                subtitle = strings.chunkedNote,
-                                checked = settings.chunkedTransfers,
-                                onCheckedChange = {
-                                    controller.updateSettings(
-                                        settings.copy(chunkedTransfers = it),
-                                    )
-                                },
-                            )
-                        },
-                    ),
-                    keyPrefix = "s5",
-                )
-        }
-
-        // ── Connection ──
-        if (subpage == "connection") {
-        minusGroupItems(
-                title = strings.connection,
-                rows = buildList {
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Wifi_tethering,
-                            title = strings.hotspot,
-                            subtitle = strings.hotspotGroupSubtitle,
-                            onClick = { connDialog = "hotspot" },
-                        )
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Router,
-                            title = strings.wifiDirect,
-                            subtitle = strings.groupNamePasswordBand,
-                            onClick = { connDialog = "p2p" },
-                        )
-                    }
-                    add { _, _, shape ->
-                        MinusNavRow(
-                            shape = shape,
-                            icon = MaterialSymbols.OutlinedFilled.Sort,
-                            title = strings.receiveQueueOrder,
-                            value = orderOptions
-                                .firstOrNull { it.first == settings.receiveOrder }
-                                ?.second ?: "Smallest files first",
-                            expanded = expandedPicker == "order",
-                            onClick = { togglePicker("order") },
-                        )
-                    }
-                    if (expandedPicker == "order") {
-                        orderOptions.forEach { (value, label) ->
+        entry<SettingsRoute.Connection>(swipeDismiss = navSwipeDismiss) {
+            SettingsPage(
+                header = { scrolled ->
+                    PageHeader(strings.connection, scrolled) { backStack.removeLastOrNull() }
+                },
+            ) {
+                minusGroupItems(
+                        title = strings.connection,
+                        rows = buildList {
                             add { _, _, shape ->
-                                MinusSelectableRow(
+                                MinusNavRow(
                                     shape = shape,
-                                    label = label,
-                                    selected = settings.receiveOrder == value,
-                                    onClick = {
+                                    icon = MaterialSymbols.OutlinedFilled.Wifi_tethering,
+                                    title = strings.hotspot,
+                                    subtitle = strings.hotspotGroupSubtitle,
+                                    onClick = { connDialog = "hotspot" },
+                                )
+                            }
+                            add { _, _, shape ->
+                                MinusNavRow(
+                                    shape = shape,
+                                    icon = MaterialSymbols.OutlinedFilled.Router,
+                                    title = strings.wifiDirect,
+                                    subtitle = strings.groupNamePasswordBand,
+                                    onClick = { connDialog = "p2p" },
+                                )
+                            }
+                            // The options are the group's next segments; see
+                            // the "Device type" picker above.
+                            add { index, count, _ ->
+                                MinusPickerRow(
+                                    index = index,
+                                    count = count,
+                                    expanded = expandedPicker == "order",
+                                    icon = MaterialSymbols.OutlinedFilled.Sort,
+                                    title = strings.receiveQueueOrder,
+                                    value = orderOptions
+                                        .firstOrNull { it.first == settings.receiveOrder }
+                                        ?.second ?: "Smallest files first",
+                                    onClick = { togglePicker("order") },
+                                    options = orderOptions,
+                                    selectedValue = settings.receiveOrder,
+                                    onSelect = { value ->
                                         controller.updateSettings(
                                             settings.copy(receiveOrder = value),
                                         )
@@ -5701,262 +6479,294 @@ internal fun SettingsScreen(
                                     },
                                 )
                             }
-                        }
-                    }
-                },
-                keyPrefix = "s6",
-            )
-        }
-
-        // ── Network ──
-        if (subpage == "network") {
-        minusGroupItems(
-                title = strings.network,
-                rows = buildList {
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Dns,
-                            title = strings.server,
-                            subtitle = strings.otherDevicesCanFind,
-                            checked = settings.serverEnabled,
-                            onCheckedChange = {
-                                controller.updateSettings(
-                                    settings.copy(serverEnabled = it),
-                                )
-                            },
-                        )
-                    }
-                    add { _, _, shape ->
-                        MinusTile(shape) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                OutlinedTextField(
-                                    value = portText,
-                                    onValueChange = {
-                                        portText = it.filter { c -> c.isDigit() }
-                                    },
-                                    label = { Text(strings.port) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                OutlinedTextField(
-                                    value = pinText,
-                                    onValueChange = { pinText = it },
-                                    label = { Text(strings.pinHint) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Button(
-                                    onClick = {
-                                        controller.updateSettings(
-                                            settings.copy(
-                                                port = portText.toIntOrNull()
-                                                    ?: ProtocolConstants
-                                                        .DEFAULT_PORT,
-                                                pin = pinText.trim(),
-                                            ),
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text(strings.savePortAndPin) }
-                            }
-                        }
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Lock,
-                            title = strings.encryptionHttps,
-                            subtitle = strings.httpsNote,
-                            checked = settings.https,
-                            onCheckedChange = {
-                                controller.updateSettings(
-                                    settings.copy(https = it),
-                                )
-                            },
-                        )
-                    }
-                    add { index, count, _ ->
-                        MinusSwitchRow(
-                            index = index,
-                            count = count,
-                            icon = MaterialSymbols.OutlinedFilled.Language,
-                            title = strings.downloadApi,
-                            subtitle = strings.shareViaLinkWebNote,
-                            checked = settings.downloadApi,
-                            onCheckedChange = {
-                                controller.updateSettings(
-                                    settings.copy(downloadApi = it),
-                                )
-                            },
-                        )
-                    }
-                    if (advanced) {
-                        add { _, _, shape ->
-                            MinusTile(shape) {
-                                Column(
-                                    Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    InfoRow(strings.deviceModel,
-                                        local.deviceModel ?: "—",
-                                    )
-                                    InfoRow(strings.deviceType,
-                                        local.deviceType.name.lowercase(),
-                                    )
-                                    InfoRow(strings.fingerprint,
-                                        local.fingerprint.take(24) + "…",
-                                    )
-                                    InfoRow(
-                                        "Transfer core",
-                                        if (rustCoreActive()) {
-                                            "Rust (native)"
-                                        } else {
-                                            "Kotlin fallback"
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        add { _, _, shape ->
-                            MinusTile(shape) {
-                                Column(
-                                    Modifier.padding(16.dp),
-                                    verticalArrangement =
-                                        Arrangement.spacedBy(10.dp),
-                                ) {
-                                    OutlinedTextField(
-                                        value = timeoutText,
-                                        onValueChange = {
-                                            timeoutText =
-                                                it.filter { c -> c.isDigit() }
-                                        },
-                                        label = {
-                                            Text(strings.discoveryTimeout)
-                                        },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    OutlinedTextField(
-                                        value = multicastText,
-                                        onValueChange = { multicastText = it },
-                                        label = {
-                                            Text(
-                                                strings.multicastGroupLabel,
-                                            )
-                                        },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    OutlinedTextField(
-                                        value = whitelistText,
-                                        onValueChange = { whitelistText = it },
-                                        label = {
-                                            Text(
-                                                "Network whitelist " +
-                                                    "(IPs/CIDRs, comma-separated)",
-                                            )
-                                        },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    OutlinedTextField(
-                                        value = blacklistText,
-                                        onValueChange = { blacklistText = it },
-                                        label = {
-                                            Text(
-                                                "Network blacklist " +
-                                                    "(IPs/CIDRs, comma-separated)",
-                                            )
-                                        },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    Button(
-                                        onClick = {
-                                            controller.updateSettings(
-                                                settings.copy(
-                                                    discoveryTimeoutSec =
-                                                        timeoutText.toIntOrNull()
-                                                            ?: 10,
-                                                    multicastAddress =
-                                                        multicastText.trim(),
-                                                    networkWhitelist =
-                                                        whitelistText.trim(),
-                                                    networkBlacklist =
-                                                        blacklistText.trim(),
-                                                ),
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) { Text(strings.saveAdvancedNetwork) }
-                                }
-                            }
-                        }
-                    }
-                },
-                keyPrefix = "s7",
-            )
-        }
-
-        // ── Favorites ──
-        if ((settings.favorites.isNotEmpty() || settings.favoriteDevices.isNotEmpty()) && subpage == "favorites") {
-            val legacyFavorites = settings.favorites.filter { fp ->
-                settings.favoriteDevices.none { it.fingerprint == fp }
+                        },
+                        keyPrefix = "s6",
+                    )
             }
-            val favoriteCount = settings.favoriteDevices.size + legacyFavorites.size
-            minusGroupItems(
-                    title = null,
-                    rows = buildList {
-                        add { _, _, shape ->
-                            MinusTile(shape) {
-                                Row(
-                                    Modifier
-                                        .clickable {
-                                            favoritesExpanded = !favoritesExpanded
-                                        }
-                                        .padding(
-                                            horizontal = 16.dp, vertical = 12.dp,
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    MinusLeadingIcon(
-                                        MaterialSymbols.OutlinedFilled.Star,
-                                        false,
-                                    )
-                                    Spacer(Modifier.width(16.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(strings.favoriteDevices,
-                                            style = MaterialTheme.typography
-                                                .bodyMediumEmphasized,
+        }
+        entry<SettingsRoute.Network>(swipeDismiss = navSwipeDismiss) {
+            SettingsPage(
+                header = { scrolled ->
+                    PageHeader(strings.network, scrolled) { backStack.removeLastOrNull() }
+                },
+            ) {
+                minusGroupItems(
+                        title = strings.network,
+                        rows = buildList {
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Dns,
+                                    title = strings.server,
+                                    subtitle = strings.otherDevicesCanFind,
+                                    checked = settings.serverEnabled,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(serverEnabled = it),
                                         )
-                                        Text(
-                                            strings.savedCount.fill(favoriteCount),
-                                            style = MaterialTheme.typography
-                                                .bodySmall,
-                                            color = MaterialTheme.colorScheme
-                                                .onSurfaceVariant,
+                                    },
+                                )
+                            }
+                            add { _, _, shape ->
+                                MinusTile(shape) {
+                                    Column(
+                                        Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        OutlinedTextField(
+                                            value = portText,
+                                            onValueChange = {
+                                                portText = it.filter { c -> c.isDigit() }
+                                            },
+                                            label = { Text(strings.port) },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
+                                        OutlinedTextField(
+                                            value = pinText,
+                                            onValueChange = { pinText = it },
+                                            label = { Text(strings.pinHint) },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        LsexButton(
+                                            onClick = {
+                                                controller.updateSettings(
+                                                    settings.copy(
+                                                        port = portText.toIntOrNull()
+                                                            ?: ProtocolConstants
+                                                                .DEFAULT_PORT,
+                                                        pin = pinText.trim(),
+                                                    ),
+                                                )
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text(strings.savePortAndPin) }
                                     }
-                                    PillChevron(
-                                        icon = if (favoritesExpanded) {
-                                            MaterialSymbols.Outlined.Expand_less
-                                        } else {
-                                            MaterialSymbols.Outlined.Expand_more
-                                        },
-                                    )
                                 }
                             }
-                        }
-                        if (favoritesExpanded) {
-                            settings.favoriteDevices.forEach { fav ->
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Lock,
+                                    title = strings.encryptionHttps,
+                                    subtitle = strings.httpsNote,
+                                    checked = settings.https,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(https = it),
+                                        )
+                                    },
+                                )
+                            }
+                            add { index, count, _ ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.OutlinedFilled.Language,
+                                    title = strings.downloadApi,
+                                    subtitle = strings.shareViaLinkWebNote,
+                                    checked = settings.downloadApi,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(downloadApi = it),
+                                        )
+                                    },
+                                )
+                            }
+                            if (advanced) {
                                 add { _, _, shape ->
                                     MinusTile(shape) {
+                                        Column(
+                                            Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            InfoRow(strings.deviceModel,
+                                                local.deviceModel ?: "—",
+                                            )
+                                            InfoRow(strings.deviceType,
+                                                local.deviceType.name.lowercase(),
+                                            )
+                                            InfoRow(strings.fingerprint,
+                                                local.fingerprint.take(24) + "…",
+                                            )
+                                            InfoRow(
+                                                "Transfer core",
+                                                if (rustCoreActive()) {
+                                                    "Rust (native)"
+                                                } else {
+                                                    "Kotlin fallback"
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                add { _, _, shape ->
+                                    MinusTile(shape) {
+                                        Column(
+                                            Modifier.padding(16.dp),
+                                            verticalArrangement =
+                                                Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = timeoutText,
+                                                onValueChange = {
+                                                    timeoutText =
+                                                        it.filter { c -> c.isDigit() }
+                                                },
+                                                label = {
+                                                    Text(strings.discoveryTimeout)
+                                                },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            OutlinedTextField(
+                                                value = multicastText,
+                                                onValueChange = { multicastText = it },
+                                                label = {
+                                                    Text(
+                                                        strings.multicastGroupLabel,
+                                                    )
+                                                },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            OutlinedTextField(
+                                                value = whitelistText,
+                                                onValueChange = { whitelistText = it },
+                                                label = {
+                                                    Text(
+                                                        "Network whitelist " +
+                                                            "(IPs/CIDRs, comma-separated)",
+                                                    )
+                                                },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            OutlinedTextField(
+                                                value = blacklistText,
+                                                onValueChange = { blacklistText = it },
+                                                label = {
+                                                    Text(
+                                                        "Network blacklist " +
+                                                            "(IPs/CIDRs, comma-separated)",
+                                                    )
+                                                },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            LsexButton(
+                                                onClick = {
+                                                    controller.updateSettings(
+                                                        settings.copy(
+                                                            discoveryTimeoutSec =
+                                                                timeoutText.toIntOrNull()
+                                                                    ?: 10,
+                                                            multicastAddress =
+                                                                multicastText.trim(),
+                                                            networkWhitelist =
+                                                                whitelistText.trim(),
+                                                            networkBlacklist =
+                                                                blacklistText.trim(),
+                                                        ),
+                                                    )
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) { Text(strings.saveAdvancedNetwork) }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        keyPrefix = "s7",
+                    )
+            }
+        }
+        entry<SettingsRoute.Favorites>(swipeDismiss = navSwipeDismiss) {
+            SettingsPage(
+                header = { scrolled ->
+                    PageHeader(strings.favorites, scrolled) { backStack.removeLastOrNull() }
+                },
+            ) {
+                if ((settings.favorites.isNotEmpty() || settings.favoriteDevices.isNotEmpty())) {
+                val legacyFavorites = settings.favorites.filter { fp ->
+                    settings.favoriteDevices.none { it.fingerprint == fp }
+                }
+                val favoriteCount = settings.favoriteDevices.size + legacyFavorites.size
+                // The section is ONE group: the header is its first segment
+                // and every favourite follows it, so the group rounds at the
+                // header's top and at the LAST favourite's bottom — the rows
+                // used to be four independent 20dp cards. While the section
+                // is open the header's bottom edge is a seam (4dp), which is
+                // exactly what `count = rows + 1` produces.
+                val favoriteSegments = favoriteCount + 1
+                // The favorites section is ONE lazy item: the header and
+                // the collapsible rows live in the same item, so the
+                // section can animate open and shut. Splitting them into
+                // separate lazy items (the old `minusGroupItems` shape)
+                // made a cross-item animation impossible.
+                item(key = "s8") {
+                    Column(
+                        // The upstream Favorites group closed with the
+                        // list's 22dp group gap; this section is one lazy
+                        // item, so the gap rides on the section itself.
+                        modifier = Modifier.padding(bottom = MinusGroupGap),
+                        verticalArrangement =
+                            Arrangement.spacedBy(MinusGroupRowGap),
+                    ) {
+                        // The header is an official segmented list item, so
+                        // pressing it morphs the corners instead of only
+                        // rippling.
+                        LsexSegmentedItem(
+                            index = 0,
+                            count = if (favoritesExpanded) favoriteSegments else 1,
+                            onClick = { favoritesExpanded = !favoritesExpanded },
+                                            leading = {
+                                MinusLeadingIconSpaced(
+                                    MaterialSymbols.OutlinedFilled.Star,
+                                    false,
+                                )
+                            },
+                            supporting = {
+                                Text(
+                                    strings.savedCount.fill(favoriteCount),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                )
+                            },
+                            trailing = {
+                                PillChevron(
+                                    icon = if (favoritesExpanded) {
+                                        MaterialSymbols.Outlined.Expand_less
+                                    } else {
+                                        MaterialSymbols.Outlined.Expand_more
+                                    },
+                                )
+                            },
+                        ) {
+                            Text(
+                                strings.favoriteDevices,
+                                style = MaterialTheme.typography
+                                    .bodyMediumEmphasized,
+                            )
+                        }
+                        LsexExpandableSection(expanded = favoritesExpanded) {
+                            Column(
+                                verticalArrangement =
+                                    Arrangement.spacedBy(
+                                        MinusGroupRowGap,
+                                    ),
+                            ) {
+                                settings.favoriteDevices.forEachIndexed { rowIndex, fav ->
+                                    MinusTile(
+                                        minusGroupShape(
+                                            index = rowIndex + 1,
+                                            count = favoriteSegments,
+                                        ),
+                                    ) {
                                         Row(
                                             Modifier.padding(
                                                 horizontal = 16.dp,
@@ -6009,7 +6819,9 @@ internal fun SettingsScreen(
                                                 Text(
                                                     listOfNotNull(
                                                         fav.deviceModel
-                                                            ?.takeIf { it.isNotBlank() },
+                                                            ?.takeIf {
+                                                                it.isNotBlank()
+                                                            },
                                                         fav.deviceType,
                                                     ).joinToString(" · ")
                                                         .ifEmpty { "—" },
@@ -6023,15 +6835,17 @@ internal fun SettingsScreen(
                                                         TextOverflow.Ellipsis,
                                                 )
                                             }
-                                            IconButton(
-                                                onClick = { favoriteDetail = fav },
+                                            LsexIconButton(
+                                                onClick = {
+                                                    favoriteDetail = fav
+                                                },
                                             ) {
                                                 Icon(
                                                     MaterialSymbols.Outlined.Info,
                                                     contentDescription = strings.details,
                                                 )
                                             }
-                                            IconButton(
+                                            LsexIconButton(
                                                 onClick = {
                                                     controller.toggleFavorite(
                                                         fav.fingerprint,
@@ -6041,16 +6855,21 @@ internal fun SettingsScreen(
                                                 Icon(
                                                     MaterialSymbols.OutlinedFilled
                                                         .Close,
-                                                    contentDescription = strings.removeFavorite,
+                                                    contentDescription =
+                                                        strings.removeFavorite,
                                                 )
                                             }
                                         }
                                     }
                                 }
-                            }
-                            legacyFavorites.forEach { fingerprint ->
-                                add { _, _, shape ->
-                                    MinusTile(shape) {
+                                legacyFavorites.forEachIndexed { rowIndex, fingerprint ->
+                                    MinusTile(
+                                        minusGroupShape(
+                                            index = settings.favoriteDevices.size +
+                                                rowIndex + 1,
+                                            count = favoriteSegments,
+                                        ),
+                                    ) {
                                         Row(
                                             Modifier.padding(
                                                 horizontal = 16.dp,
@@ -6074,12 +6893,11 @@ internal fun SettingsScreen(
                                                     fingerprint.take(20) + "…",
                                                     style = MaterialTheme
                                                         .typography.bodySmall,
-                                                    color = MaterialTheme
-                                                        .colorScheme
+                                                    color = MaterialTheme.colorScheme
                                                         .onSurfaceVariant,
                                                 )
                                             }
-                                            IconButton(
+                                            LsexIconButton(
                                                 onClick = {
                                                     controller.toggleFavorite(
                                                         fingerprint,
@@ -6089,7 +6907,8 @@ internal fun SettingsScreen(
                                                 Icon(
                                                     MaterialSymbols.OutlinedFilled
                                                         .Close,
-                                                    contentDescription = strings.removeFavorite,
+                                                    contentDescription =
+                                                        strings.removeFavorite,
                                                 )
                                             }
                                         }
@@ -6097,53 +6916,22 @@ internal fun SettingsScreen(
                                 }
                             }
                         }
-                    },
-                    keyPrefix = "s8",
-                )
+                    }
+                }
+                }
+            }
         }
-
-        // ── Donate ──
-        // Ernest (2026-11-13): ONE section inside Settings that
-        // opens its own page — not nine tiles spread down the
-        // settings list.
-        if (subpage == null) {
-        minusGroupItems(
-                title = null,
-                rows = listOf { _, _, shape ->
-                    MinusNavRow(
-                        shape = shape,
-                        icon = MaterialSymbols.OutlinedFilled
-                            .Volunteer_activism,
-                        title = strings.donate,
-                        subtitle = strings.supportProject,
-                        onClick = { showDonate = true },
-                    )
-                },
-                keyPrefix = "s9",
-            )
+        // About → donate / share: pages of THIS stack, so they get the same
+        // push transition and the same back handling as every other
+        // Settings page. They used to be dialogs with their own slide.
+        entry<SettingsRoute.Donate>(swipeDismiss = navSwipeDismiss) {
+            DonateContent(onDismiss = { backStack.removeLastOrNull() })
         }
-
-        // ── Share LSEx ──
-        if (subpage == null) {
-            minusGroupItems(
-                title = null,
-                rows = listOf { _, _, shape ->
-                    MinusNavRow(
-                        shape = shape,
-                        icon = MaterialSymbols.OutlinedFilled.Share,
-                        title = strings.shareLsex,
-                        subtitle = strings.shareAppSubtitle,
-                        onClick = { showShareApp = true },
-                    )
-                },
-                keyPrefix = "s10",
-            )
-        }
-
-        item {
-            val ltcAddress = "ltc1q2t7pg8xyyqvu2cm2jxpxtqcxr5layxztf32q5g"
+        entry<SettingsRoute.ShareApp>(swipeDismiss = navSwipeDismiss) {
+            ShareAppContent(onDismiss = { backStack.removeLastOrNull() })
         }
     }
+
 
     if (showAvatarPicker) {
         AvatarPickerDialog(
@@ -6154,12 +6942,6 @@ internal fun SettingsScreen(
                 showAvatarPicker = false
             },
         )
-    }
-    if (showDonate) {
-        DonatePage(onDismiss = { showDonate = false })
-    }
-    if (showShareApp) {
-        ShareAppPage(onDismiss = { showShareApp = false })
     }
     connDialog?.let { kind ->
         ConnectionSettingsDialog(
@@ -6181,6 +6963,37 @@ internal fun SettingsScreen(
     }
 }
 
+/**
+ * The pinned title band of a Settings page: the root page shows its
+ * title, a subpage shows a back button next to it.
+ *
+ * It lives OUTSIDE the list (see [SettingsPage]), so it stays put while
+ * the groups scroll under it and the back arrow is always reachable.
+ */
+/**
+ * A page title band: the app's single header, with the page background as
+ * its resting colour.
+ *
+ * It is [LsexPageHeader] plus the one thing every page in this app agrees on
+ * (its own background), and [LsexPageTitle] for the text so all levels share
+ * one type style. The back arrow and the status bar strip come from the
+ * shared component — no page draws its own.
+ */
+@Composable
+private fun PageHeader(
+    title: String,
+    scrolled: Boolean = false,
+    onBack: (() -> Unit)? = null,
+) {
+    LsexPageHeader(
+        scrolled = scrolled,
+        containerColor = pageBackground(),
+        onBack = onBack,
+    ) {
+        LsexPageTitle(title)
+    }
+}
+
 /** One confirmation dialog for every destructive clear action. */
 @Composable
 private fun LsexConfirmDialog(
@@ -6196,7 +7009,7 @@ private fun LsexConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            Button(
+            LsexButton(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
@@ -6254,7 +7067,7 @@ private fun FavoriteDetailDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) { Text(strings.done) }
+            LsexButton(onClick = onDismiss) { Text(strings.done) }
         },
         dismissButton = {
             TextButton(onClick = onUnfavorite) { Text(strings.unfavorite) }
@@ -6275,17 +7088,9 @@ private fun InfoChip(text: String) {
         )
     }
 }
-/** Position corners for a segmented list (Minus anatomy): 16dp outer, 4dp inner. */
-private fun historyTileShape(index: Int, count: Int): RoundedCornerShape = when {
-    count == 1 -> RoundedCornerShape(20.dp)
-    index == 0 -> RoundedCornerShape(
-        topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp,
-    )
-    index == count - 1 -> RoundedCornerShape(
-        topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp,
-    )
-    else -> RoundedCornerShape(4.dp)
-}
+/** Position corners for a segmented list (Minus anatomy): 28dp outer, 4dp inner. */
+private fun historyTileShape(index: Int, count: Int): RoundedCornerShape =
+    minusGroupShape(index = index, count = count)
 
 /** One circular action button behind a swipe-revealed row (mockup style). */
 @Composable
@@ -6301,16 +7106,23 @@ private fun SwipeActionButton(
     // height arrives through fillMaxHeight() against the reveal row's
     // EXPLICIT measured height (inside a LazyColumn the constraint is
     // unbounded, so an unmeasured fillMaxHeight collapses to the
-    // content, ~29dp). Corner morphs 20dp -> 28dp on press/hover.
+    // content, ~29dp). The resting corner is the row's own 28dp so the
+    // button reads as part of the tile it hides behind; press/hover
+    // rounds it out to a full stadium, the same near-pill a selected
+    // DeviceCard takes.
+    //
+    // This one row cannot use the official IconButton: the library's
+    // IconButtonImpl pins its own size (`size(smallContainerSize())`)
+    // and would squash the stadium into a fixed 40dp square, so the
+    // swipe action has to keep a Surface. What is NOT hand-rolled is
+    // the timing: the corner travel runs on the official motion
+    // scheme's spatial spring instead of a locally chosen one.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed || hovered) 28.dp else 20.dp,
-        animationSpec = spring(
-            dampingRatio = 0.65f,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        targetValue = if (pressed || hovered) 50.dp else LsexCornerSegment,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "swipeButtonShape",
     )
     Surface(
@@ -6542,7 +7354,7 @@ private fun HistoryRowItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showActions) {
                     if (onInstall != null) {
-                        IconButton(onClick = onInstall) {
+                        LsexIconButton(onClick = onInstall) {
                             Icon(
                                 MaterialSymbols.Outlined.System_update,
                                 contentDescription = strings.installPackage,
@@ -6551,7 +7363,7 @@ private fun HistoryRowItem(
                         }
                     }
                     if (onOpen != null) {
-                        IconButton(onClick = onOpen) {
+                        LsexIconButton(onClick = onOpen) {
                             Icon(
                                 MaterialSymbols.Outlined.Open_in_new,
                                 contentDescription = strings.openFile,
@@ -6560,7 +7372,7 @@ private fun HistoryRowItem(
                         }
                     }
                     if (onResend != null) {
-                        IconButton(onClick = onResend) {
+                        LsexIconButton(onClick = onResend) {
                             Icon(
                                 MaterialSymbols.Outlined.Send,
                                 contentDescription = strings.stageForResending,
@@ -6569,7 +7381,7 @@ private fun HistoryRowItem(
                         }
                     }
                     if (onCopy != null) {
-                        IconButton(onClick = onCopy) {
+                        LsexIconButton(onClick = onCopy) {
                             Icon(
                                 MaterialSymbols.Outlined.Content_copy,
                                 contentDescription = strings.copyText,
@@ -6577,7 +7389,7 @@ private fun HistoryRowItem(
                             )
                         }
                     }
-                    IconButton(onClick = onRemove) {
+                    LsexIconButton(onClick = onRemove) {
                         Icon(
                             MaterialSymbols.Outlined.Close,
                             contentDescription = strings.removeFromHistory,
@@ -6634,7 +7446,7 @@ private fun OutboxJobCard(
     }
     Card(
         Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(LsexCornerSegment),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -6672,21 +7484,21 @@ private fun OutboxJobCard(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(
+                LsexButton(
                     onClick = { controller.retryOutboxJob(job.id, pin) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(strings.retryWithPin) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isActiveJob) {
-                    OutlinedButton(onClick = { controller.cancelSend() }) {
+                    LsexOutlinedButton(onClick = { controller.cancelSend() }) {
                         Text(strings.cancelSend)
                     }
                 } else {
                     if (!job.finished &&
                         job.files.any { it.status != TransferStatus.DONE }
                     ) {
-                        OutlinedButton(onClick = { controller.retryOutboxJob(job.id) }) {
+                        LsexOutlinedButton(onClick = { controller.retryOutboxJob(job.id) }) {
                             Icon(MaterialSymbols.Outlined.Replay, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text(strings.retry)
@@ -6715,7 +7527,7 @@ private fun OutboxFileRow(
 ) {
     val strings = LocalStrings.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(LsexCornerSegment),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -6749,7 +7561,7 @@ private fun OutboxFileRow(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     TransferStatus.FAILED -> if (enabled) {
-                        IconButton(
+                        LsexIconButton(
                             onClick = { controller.retryOutboxFile(job.id, file.fileId) },
                         ) {
                             Icon(
@@ -6767,7 +7579,7 @@ private fun OutboxFileRow(
                     }
                     TransferStatus.ACTIVE -> {
                         LoadingIndicator(Modifier.size(20.dp))
-                        IconButton(onClick = { controller.cancelSend() }) {
+                        LsexIconButton(onClick = { controller.cancelSend() }) {
                             Icon(
                                 MaterialSymbols.Outlined.Close,
                                 contentDescription = strings.cancelThisSend,
@@ -6815,7 +7627,7 @@ private fun QrCode(content: String) {
     }
     val dark = MaterialTheme.colorScheme.onSurface
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(lsexInnerCorner(LsexCornerCard, 16.dp)),
         color = Color.White,
         modifier = Modifier.size(176.dp),
     ) {
@@ -6890,7 +7702,7 @@ private fun IncomingOfferDialog(controller: LocalSendController, offer: Incoming
             }
         },
         confirmButton = {
-            Button(
+            LsexButton(
                 onClick = { controller.respondOffer(checked) },
                 enabled = checked.isNotEmpty(),
             ) { Text(strings.accept) }
@@ -6940,7 +7752,7 @@ private fun TextMessageDialog(
             }
         },
         confirmButton = {
-            Button(
+            LsexButton(
                 onClick = { onSend(text) },
                 enabled = target != null && text.isNotBlank(),
             ) { Text(strings.sendLabel) }
@@ -6987,7 +7799,7 @@ private fun IpAddressDialog(
             }
         },
         confirmButton = {
-            Button(
+            LsexButton(
                 onClick = { onProbe(ip.trim()) },
                 enabled = ip.isNotBlank(),
             ) { Text(strings.add) }
@@ -7037,7 +7849,7 @@ private fun DeviceInfoDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) { Text(strings.done) }
+            LsexButton(onClick = onDismiss) { Text(strings.done) }
         },
         dismissButton = {
             TextButton(onClick = onToggleFavorite) {
@@ -7075,7 +7887,7 @@ private fun TroubleshootDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) { Text(strings.ok) }
+            LsexButton(onClick = onDismiss) { Text(strings.ok) }
         },
     )
 }
@@ -7164,7 +7976,7 @@ private fun ConnectivityTile(
     Card(
         onClick = onClick,
         modifier = modifier.height(76.dp),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(LsexCornerSegment),
         colors = CardDefaults.cardColors(
             containerColor = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
             contentColor = if (active) scheme.onPrimaryContainer else scheme.onSurface,
@@ -7240,6 +8052,13 @@ internal fun ShareScreen(
     onShowTransfers: () -> Unit,
     onShowDeviceTransfers: (DiscoveredDevice) -> Unit = {},
     onShareViaLink: () -> Unit,
+    /**
+     * Open the full-screen content picker. The picker is a page of the ROOT
+     * stack, not a dialog inside this screen: it has to slide in with the
+     * navigation runtime's transition and be popped by the system back
+     * button like every other page.
+     */
+    onOpenPicker: (ContentTab) -> Unit = {},
 ) {
     val strings = LocalStrings.current
     val devices by controller.devices.collectAsState()
@@ -7251,7 +8070,6 @@ internal fun ShareScreen(
     var infoDevice by remember { mutableStateOf<DiscoveredDevice?>(null) }
     var editIndex by remember { mutableStateOf(-1) }
     var folderDetail by remember { mutableStateOf<StagedItem.FolderItem?>(null) }
-    var pickerTab by remember { mutableStateOf<ContentTab?>(null) }
     var showTextComposer by remember { mutableStateOf(false) }
     var selectionExpanded by rememberSaveable { mutableStateOf(true) }
     var confirmClearSelection by remember { mutableStateOf(false) }
@@ -7260,23 +8078,10 @@ internal fun ShareScreen(
 
     LaunchedEffect(Unit) { controller.refreshDiscovery() }
 
-    val stagedIds = staged.mapNotNull { item ->
-        when (item) {
-            is StagedItem.FileItem -> "file:${item.file.handle}"
-            is StagedItem.FolderItem -> item.folder.id
-            is StagedItem.TextItem -> null
-        }
-    }.toSet()
+    val stagedIds = staged.stagedIds()
 
     fun toggleFile(file: PickedFile) {
-        val id = "file:${file.handle}"
-        onStagedChange(
-            if (stagedIds.contains(id)) {
-                staged.filterNot { it is StagedItem.FileItem && "file:${it.file.handle}" == id }
-            } else {
-                staged + StagedItem.FileItem(file)
-            },
-        )
+        onStagedChange(staged.togglingFile(file))
     }
 
     /**
@@ -7311,13 +8116,7 @@ internal fun ShareScreen(
     }
 
     fun toggleFolder(folder: BrowserItem) {
-        onStagedChange(
-            if (stagedIds.contains(folder.id)) {
-                staged.filterNot { it is StagedItem.FolderItem && it.folder.id == folder.id }
-            } else {
-                staged + StagedItem.FolderItem(folder)
-            },
-        )
+        onStagedChange(staged.togglingFolder(folder))
     }
 
     suspend fun expandStaged(): Pair<List<PickedFile>, List<String>> {
@@ -7438,16 +8237,34 @@ internal fun ShareScreen(
             )
         },
     ) {
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 140.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item { LsexWordmark() }
+    // The wordmark is this page's title band: pinned above the list
+    // rather than riding in it, so it holds its place while the page
+    // scrolls and only raises a hairline once content moves under it.
+    val pageListState = rememberLazyListState()
+    Column(Modifier.fillMaxSize()) {
+        LsexPageHeader(
+            scrolled = pageListState.canScrollBackward,
+            containerColor = pageBackground(),
+        ) { LsexWordmark() }
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            state = pageListState,
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp,
+            ),
+            // spacedBy(0) like the Settings list: every item carries its
+            // own bottom padding, so the device group's 3dp seams and the
+            // 16dp section gaps can coexist (a uniform list spacing
+            // cannot do both).
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
 
         // ── Nearby devices + split Send button ──
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.padding(bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     strings.nearbyDevices,
                     style = MaterialTheme.typography.titleLarge,
@@ -7486,12 +8303,26 @@ internal fun ShareScreen(
                             }
                         },
                     )
-                    DropdownMenu(
+                    LsexMenuPopup(
                         expanded = sendMenuOpen,
                         onDismissRequest = { sendMenuOpen = false },
                     ) {
-                            DropdownMenuItem(
-                                text = { Text(strings.sendToMultiple) },
+                        LsexMenuGroup {
+                            LsexMenuItem(
+                                text = strings.sendToMultiple,
+                                onClick = {
+                                    sendMenuOpen = false
+                                    controller.updateSettings(
+                                        settings.copy(multiDeviceSend = !settings.multiDeviceSend),
+                                    )
+                                    if (settings.multiDeviceSend) {
+                                        // Leaving multi mode: collapse the
+                                        // target set to at most one device.
+                                        onSelectedChange(selectedFingerprints.take(1).toSet())
+                                    }
+                                },
+                                index = 0,
+                                count = 3,
                                 leadingIcon = {
                                     Icon(MaterialSymbols.Outlined.Devices, contentDescription = null)
                                 },
@@ -7504,38 +8335,32 @@ internal fun ShareScreen(
                                         )
                                     }
                                 },
-                                onClick = {
-                                    sendMenuOpen = false
-                                    controller.updateSettings(
-                                        settings.copy(multiDeviceSend = !settings.multiDeviceSend),
-                                    )
-                                    if (settings.multiDeviceSend) {
-                                        // Leaving multi mode: collapse the
-                                        // target set to at most one device.
-                                        onSelectedChange(selectedFingerprints.take(1).toSet())
-                                    }
-                                },
                             )
-                            DropdownMenuItem(
-                                text = { Text(strings.sendViaLink) },
-                                leadingIcon = {
-                                    Icon(MaterialSymbols.Outlined.Link, contentDescription = null)
-                                },
+                            LsexMenuItem(
+                                text = strings.sendViaLink,
                                 onClick = {
                                     sendMenuOpen = false
                                     onShareViaLink()
                                 },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(strings.addDeviceByIp) },
+                                index = 1,
+                                count = 3,
                                 leadingIcon = {
-                                    Icon(MaterialSymbols.Outlined.Lan, contentDescription = null)
+                                    Icon(MaterialSymbols.Outlined.Link, contentDescription = null)
                                 },
+                            )
+                            LsexMenuItem(
+                                text = strings.addDeviceByIp,
                                 onClick = {
                                     sendMenuOpen = false
                                     onAddByIp()
                                 },
+                                index = 2,
+                                count = 3,
+                                leadingIcon = {
+                                    Icon(MaterialSymbols.Outlined.Lan, contentDescription = null)
+                                },
                             )
+                        }
                     }
                 }
             }
@@ -7543,7 +8368,10 @@ internal fun ShareScreen(
 
         if (scanning) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     LoadingIndicator(Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -7557,15 +8385,17 @@ internal fun ShareScreen(
 
         if (devices.isEmpty()) {
             item {
-                Text(
-                    "No devices yet. Both devices need the app open on the same network — or start a hotspot / Wi-Fi Direct group on the Home page.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = { controller.refreshDiscovery() }) {
-                    Icon(MaterialSymbols.Outlined.Refresh, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.searchAgain)
+                Column(Modifier.padding(bottom = 16.dp)) {
+                    Text(
+                        "No devices yet. Both devices need the app open on the same network — or start a hotspot / Wi-Fi Direct group on the Home page.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LsexOutlinedButton(onClick = { controller.refreshDiscovery() }) {
+                        Icon(MaterialSymbols.Outlined.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.searchAgain)
+                    }
                 }
             }
         }
@@ -7573,7 +8403,16 @@ internal fun ShareScreen(
         val orderedDevices = devices.sortedByDescending {
             it.info.fingerprint in settings.favorites
         }
-        items(orderedDevices, key = { it.info.fingerprint }) { device ->
+        val deviceCount = orderedDevices.size
+        // The device rows form ONE JOINED GROUP (Ernest, 2026-11-19):
+        // 3dp seams between the cards, seam corners inside, 28dp group
+        // ends — the same grouping the Settings lists use. Every row
+        // carries its own bottom padding because this list is
+        // spacedBy(0), exactly like the Settings list (minusGroupItems).
+        itemsIndexed(
+            orderedDevices,
+            key = { _, device -> device.info.fingerprint },
+        ) { index, device ->
             val isSelected = device.info.fingerprint in selectedFingerprints
             // A device counts as "in a transfer" when an outbox job for
             // it has files queued or moving (not just mid-file — between
@@ -7627,13 +8466,23 @@ internal fun ShareScreen(
                 else -> null
             }
             Column(
-                modifier = Modifier.animateItem(placementSpec = bouncyOffsetSpring()),
+                modifier = Modifier
+                    .animateItem(placementSpec = bouncyOffsetSpring())
+                    .padding(
+                        bottom = if (index == deviceCount - 1) 16.dp else MinusGroupRowGap,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 DeviceCard(
                     device = device,
                     isSelected = isSelected,
                     isFavorite = device.info.fingerprint in settings.favorites,
+                    position = when {
+                        deviceCount == 1 -> DeviceGroupPosition.Standalone
+                        index == 0 -> DeviceGroupPosition.GroupFirst
+                        index == deviceCount - 1 -> DeviceGroupPosition.GroupLast
+                        else -> DeviceGroupPosition.GroupMiddle
+                    },
                     transferFraction = transferFraction,
                     onClick = {
                         val hasTransferData = hasActiveTransfer || failedJob != null ||
@@ -7676,7 +8525,7 @@ internal fun ShareScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(LsexCornerSegment))
                             .clickable { onShowDeviceTransfers(device) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -7699,28 +8548,35 @@ internal fun ShareScreen(
 
         // ── Share: picker grid (Ernest's mockup tiles) ──
         item {
-            Text(strings.share, style = MaterialTheme.typography.titleLarge)
+            Text(
+                strings.share,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
         }
         item {
             val tiles: List<Triple<String, ImageVector, () -> Unit>> = listOf(
                 Triple("Files", MaterialSymbols.Outlined.Description) { systemFilePicker() },
                 Triple("Media", MaterialSymbols.Outlined.Image) { mediaPicker() },
                 Triple("Folder", MaterialSymbols.Outlined.Folder) { systemFolderPicker() },
-                Triple("Browse", MaterialSymbols.Outlined.Folder_open) { pickerTab = ContentTab.Files },
-                Triple("Apps", MaterialSymbols.Outlined.Apps) { pickerTab = ContentTab.Apps },
+                Triple("Browse", MaterialSymbols.Outlined.Folder_open) { onOpenPicker(ContentTab.Files) },
+                Triple("Apps", MaterialSymbols.Outlined.Apps) { onOpenPicker(ContentTab.Apps) },
                 Triple("Text", MaterialSymbols.Outlined.Chat) { showTextComposer = true },
             )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 tiles.chunked(3).forEach { rowTiles ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         rowTiles.forEach { (label, icon, action) ->
                             Surface(
-                                shape = MaterialTheme.shapes.extraLarge,
+                                shape = RoundedCornerShape(LsexCornerCard),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(92.dp)
-                                    .clip(MaterialTheme.shapes.extraLarge)
+                                    .clip(RoundedCornerShape(LsexCornerCard))
                                     .clickable { action() },
                             ) {
                                 Column(
@@ -7737,7 +8593,7 @@ internal fun ShareScreen(
                         repeat(3 - rowTiles.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                OutlinedButton(
+                LsexOutlinedButton(
                     onClick = {
                         clipboard()?.takeIf { it.isNotBlank() }?.let { text ->
                             onStagedChange(staged + StagedItem.TextItem(text))
@@ -7757,8 +8613,9 @@ internal fun ShareScreen(
         // background, header tile first, pill chevron, 3dp seams.
         if (staged.isNotEmpty()) {
             item {
+                // Same reason as the History group: the height animation
+                // belongs to [LsexExpandableSection] alone.
                 Column(
-                    modifier = Modifier.animateContentSize(bouncySizeSpring()),
                     verticalArrangement =
                         Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
@@ -7794,7 +8651,10 @@ internal fun ShareScreen(
                     ) {
                         Text("${strings.selection} · ${staged.size}")
                     }
-                    if (selectionExpanded) {
+                    // The staged files animate open and shut with the
+                    // official motion scheme; the earlier plain `if`
+                    // snapped them in and out.
+                    LsexExpandableSection(expanded = selectionExpanded) {
                         Column(
                             verticalArrangement =
                                 Arrangement.spacedBy(
@@ -7867,6 +8727,7 @@ internal fun ShareScreen(
                 }
             }
         }
+    }
     }
     }
     if (confirmClearSelection) {
@@ -7964,19 +8825,6 @@ internal fun ShareScreen(
             is StagedItem.FolderItem -> editIndex = -1
         }
     }
-    pickerTab?.let { initialTab ->
-        PickerScreen(
-            initialTab = initialTab,
-            controller = controller,
-            settings = settings,
-            stagedIds = stagedIds,
-            onToggleFile = { toggleFile(it) },
-            onToggleFolder = { toggleFolder(it) },
-            onStageFile = { toggleFile(it) },
-            stagedCount = staged.size,
-            onDismiss = { pickerTab = null },
-        )
-    }
 }
 
 // ── In-app content picker (the tabbed browsers, full screen) ──────────────
@@ -8000,30 +8848,32 @@ internal fun PickerScreen(
         ContentTab.Apps, ContentTab.Photos, ContentTab.Videos,
         ContentTab.Audio, ContentTab.Files,
     )
-    AnimatedPageDialog(onDismiss = onDismiss) { requestDismiss ->
-        Surface(
-            Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                ) {
-                    IconButton(onClick = requestDismiss) {
-                        Icon(MaterialSymbols.Outlined.Arrow_back, contentDescription = strings.back)
-                    }
-                    Text(strings.addFiles,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(onClick = requestDismiss) { Text(strings.doneCount.fill(stagedCount)) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(pageBackground()),
+    ) {
+        // Same header as every other page — the back arrow and the status
+        // bar strip come from the shared component, and the "Done" count
+        // lives in its trailing actions slot instead of a hand-rolled row.
+        LsexPageHeader(
+            scrolled = false,
+            containerColor = pageBackground(),
+            onBack = onDismiss,
+            actions = {
+                LsexButton(onClick = onDismiss) {
+                    Text(strings.doneCount.fill(stagedCount))
                 }
+            },
+        ) {
+            LsexPageTitle(strings.addFiles)
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+        ) {
                 // Ernest (v0.10.0): NO tabs — the content sections
                 // switch through the same connected ToggleButton
                 // group as "Off / Favorites / Everyone", icons included.
@@ -8114,7 +8964,6 @@ internal fun PickerScreen(
                         else -> Unit
                     }
                 }
-            }
         }
     }
 }
@@ -8170,19 +9019,19 @@ private fun FolderContentsDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(onClick = { onOpenFile(file) }) {
+                            LsexIconButton(onClick = { onOpenFile(file) }) {
                                 Icon(
                                     MaterialSymbols.Outlined.Open_in_new,
                                     contentDescription = strings.open,
                                 )
                             }
-                            IconButton(onClick = { editing = file }) {
+                            LsexIconButton(onClick = { editing = file }) {
                                 Icon(
                                     MaterialSymbols.Outlined.Edit,
                                     contentDescription = strings.rename,
                                 )
                             }
-                            IconButton(onClick = { files = current - file }) {
+                            LsexIconButton(onClick = { files = current - file }) {
                                 Icon(
                                     MaterialSymbols.Outlined.Close,
                                     contentDescription = strings.discard,
@@ -8292,6 +9141,9 @@ fun TransferSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // The sheet is a window of its own (the scrim reaches up over the
+        // status bar), so it needs the glyph appearance set inside it.
+        SyncSystemBars()
         Column(Modifier.fillMaxWidth()) {
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
@@ -8316,7 +9168,7 @@ fun TransferSheet(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = onGoToShare) { Text(strings.pickFilesToSend) }
+                    LsexButton(onClick = onGoToShare) { Text(strings.pickFilesToSend) }
                 }
             }
             if (receiving) {
@@ -8333,7 +9185,7 @@ fun TransferSheet(
                 item { SectionTitle(strings.sending) }
                 item {
                     Surface(
-                        shape = MaterialTheme.shapes.large,
+                        shape = RoundedCornerShape(LsexCornerSegment),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -8354,7 +9206,7 @@ fun TransferSheet(
                             }
                             Row {
                                 if (textSend.active) {
-                                    OutlinedButton(onClick = { controller.cancelSend() }) {
+                                    LsexOutlinedButton(onClick = { controller.cancelSend() }) {
                                         Text(strings.cancel)
                                     }
                                 } else {
@@ -8378,13 +9230,13 @@ fun TransferSheet(
                                     job.files.none { it.status == TransferStatus.ACTIVE } &&
                                     job.files.any { it.status == TransferStatus.WAITING }
                                 if (job.paused || stalled) {
-                                    Button(onClick = { controller.resumeOutboxJob(job.id) }) {
+                                    LsexButton(onClick = { controller.resumeOutboxJob(job.id) }) {
                                         Icon(MaterialSymbols.Outlined.Play_arrow, contentDescription = null)
                                         Spacer(Modifier.width(6.dp))
                                         Text(strings.resume)
                                     }
                                 } else if (job.files.any { it.status == TransferStatus.ACTIVE }) {
-                                    OutlinedButton(onClick = { controller.pauseOutboxJob(job.id) }) {
+                                    LsexOutlinedButton(onClick = { controller.pauseOutboxJob(job.id) }) {
                                         Icon(MaterialSymbols.Outlined.Pause, contentDescription = null)
                                         Spacer(Modifier.width(6.dp))
                                         Text(strings.pause)
@@ -8414,7 +9266,7 @@ fun TransferSheet(
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
             ) {
                 Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = RoundedCornerShape(LsexCornerCard),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -8687,7 +9539,7 @@ private fun ReceiveQueueRow(
 ) {
     val strings = LocalStrings.current
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(LsexCornerSegment),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -8948,50 +9800,50 @@ private fun GlobalTransferPill(
 
 // ── Receive / share via link page ──────────────────────────────────────────
 
+/**
+ * Share / receive through the local web page.
+ *
+ * A page of the ROOT navigation stack: it draws the app's shared header (so
+ * its title band matches every other page) and lets the runtime animate it in
+ * and out, instead of being a dialog with its own slide.
+ */
 @Composable
 private fun LinkPage(
     controller: LocalSendController,
     settings: AppSettings,
     local: LocalDevice,
     localIp: String?,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    AnimatedPageDialog(onDismiss = onDismiss) { requestDismiss ->
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                ) {
-                    IconButton(onClick = requestDismiss) {
-                        Icon(MaterialSymbols.Outlined.Arrow_back, contentDescription = strings.back)
-                    }
-                    Text(strings.linkSharing,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Text(
-                    "Anyone on this network with the link can open the page to download the files you share — and to send files to you (you approve each upload, unless auto-accept is on).",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    WebSharePanel(controller, settings, local, localIp)
-                    Spacer(Modifier.height(24.dp))
-                }
-            }
+    val scrollState = rememberScrollState()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(pageBackground()),
+    ) {
+        LsexPageHeader(
+            scrolled = scrollState.value > 0,
+            containerColor = pageBackground(),
+            onBack = onBack,
+        ) {
+            LsexPageTitle(strings.linkSharing)
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp),
+        ) {
+            Text(
+                "Anyone on this network with the link can open the page to download the files you share — and to send files to you (you approve each upload, unless auto-accept is on).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            WebSharePanel(controller, settings, local, localIp)
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -9019,7 +9871,7 @@ private fun AvatarPickerDialog(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(LsexCornerCard))
                             .clickable { onPick(id) }
                             .padding(6.dp),
                     ) {

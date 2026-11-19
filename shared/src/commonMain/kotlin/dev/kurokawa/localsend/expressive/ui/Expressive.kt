@@ -1,26 +1,71 @@
 package dev.kurokawa.localsend.expressive.ui
+
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.outlined.*
 import com.composables.icons.materialsymbols.outlinedfilled.*
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.kurokawa.localsend.expressive.theme.LsexCornerSegment
+import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
 
 /**
  * The newest official MD3 Expressive components, isolated in one file:
@@ -31,6 +76,39 @@ import androidx.compose.ui.unit.dp
  * (v0.8.0: the FAB connection fan that used to live here is gone —
  * Ernest ordered it removed: it duplicated the connection actions and
  * never collapsed. Connection setup lives on the Home page now.)
+ *
+ * ── The component layer ────────────────────────────────────────────
+ *
+ * Everything below the Quick Save group is the app's wrapper layer:
+ * thin wrappers whose only job is to make the OFFICIAL component the
+ * easy one to reach. Each one exists because the library's plain
+ * overload is the wrong one:
+ *
+ *  1. Menus — `DropdownMenuPopup` + `DropdownMenuGroup`, so the
+ *     container shape, the tonal/shadow elevation and the per-item
+ *     corner geometry come from the library's tokens instead of
+ *     hand-written `RoundedCornerShape` values.
+ *  2. Press morph — the library's `shape: Shape` overloads are STATIC:
+ *     they ripple, they do not morph. Only the `shapes: …Shapes`
+ *     overloads interpolate the resting shape into the pressed one, so
+ *     the button wrappers below pass the official shapes pairs.
+ *  3. Expand / collapse — `AnimatedVisibility` driven by the app's
+ *     bounce spec, so an accordion section actually animates.
+ *
+ * API surface was verified against the sources jar of
+ * `org.jetbrains.compose.material3:material3:1.11.0-alpha07`
+ * (unpacked at `~/.gradle/sources/cmp-m3-1.11.0-alpha07/`). Notes that
+ * differ from the androidx build:
+ *
+ *  - `DropdownMenuGroup` / `DropdownMenuPopup` / `DropdownMenuItem(shape = …)`
+ *    are still `@ExperimentalMaterial3ExpressiveApi` here.
+ *  - There is NO `SelectableDropdownMenuItem`; the selectable variant is
+ *    `DropdownMenuItem(checked = …)` and it is `DeprecationLevel.HIDDEN`
+ *    ("maintained for binary compatibility"), so the checked state is
+ *    rendered by the caller through the leading/trailing icon slots.
+ *  - There is NO `MenuAnchorPosition` and NO
+ *    `MenuDefaults.rememberDropdownMenuPopupPositionProvider`; the popup
+ *    anchors below the anchor box.
  */
 
 /**
@@ -67,7 +145,7 @@ fun QuickSaveConnectedGroup(
                 // unchecked segments sat one container step from the
                 // tile behind them and read as invisible on the phone
                 // (v0.10.0 verdict).
-                colors = ToggleButtonDefaults.toggleButtonColors(
+                colors = ToggleButtonDefaults.colors(
                     checkedContainerColor = MaterialTheme.colorScheme.primary,
                     checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -99,3 +177,493 @@ fun bouncyOffsetSpring(): SpringSpec<IntOffset> =
 
 fun bouncyDpSpring(): SpringSpec<Dp> =
     spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+
+// ── Menus ───────────────────────────────────────────────────────────
+
+/**
+ * The menu bubble's corner radius.
+ *
+ * This app's surfaces are round, and they are all round by the SAME
+ * amount: [LsexCornerLarge]. The library's own menu bubble is 16dp
+ * (`SegmentedMenuTokens.ContainerShape`), which reads as a small, tight
+ * bubble next to a 28dp row. The bubble takes the app's large corner
+ * instead, and every corner inside it is derived from this one number
+ * (see [LsexMenuItemOuterCorner]).
+ */
+private val LsexMenuContainerCorner = LsexCornerSegment
+
+/**
+ * The gap between the bubble and the item inside it.
+ *
+ * The library insets every menu item by 4dp on each side
+ * (`DropdownMenuSelectableItemPadding`), so an item's corner and the
+ * bubble's corner share one centre when the item's radius is the
+ * bubble's radius minus this inset. That is the concentric rule:
+ * inner radius + gap = outer radius. 28dp − 4dp = 24dp.
+ */
+private val LsexMenuItemInset = 4.dp
+
+/**
+ * The corner of an item that faces the bubble's edge.
+ *
+ * Concentric with the bubble (see [LsexMenuItemInset]).
+ */
+private val LsexMenuItemOuterCorner = lsexInnerCorner(LsexCornerSegment, LsexMenuItemInset)
+
+/**
+ * The corner of an item that faces the NEXT item.
+ *
+ * The library uses 4dp here — the "square inside a round bubble" look
+ * of M3 Expressive menus. This app rounds everything, so the break
+ * between two items is 12dp (the library's CornerMedium) instead: a
+ * soft notch rather than a hard one.
+ */
+private val LsexMenuItemInnerCorner = 12.dp
+
+/**
+ * Extra vertical breathing room for action menus.
+ *
+ * The official group padding is 2dp top and bottom. A menu of pure
+ * actions (delete, rename, share) reads as glued to the bubble edge at
+ * that size, so action menus get 4dp instead. Selectable menus keep the
+ * official 2dp — widening it there would make the pill around the
+ * checked item look lost.
+ */
+private val ActionMenuVerticalCompensation = 2.dp
+
+/** The group's content padding: official horizontally, +2dp vertically for action menus. */
+@Composable
+private fun lsexMenuGroupPadding(selectable: Boolean): PaddingValues {
+    val base = MenuDefaults.DropdownMenuGroupContentPadding
+    if (selectable) return base
+    return PaddingValues(
+        start = base.calculateLeftPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+        top = base.calculateTopPadding() + ActionMenuVerticalCompensation,
+        end = base.calculateRightPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+        bottom = base.calculateBottomPadding() + ActionMenuVerticalCompensation,
+    )
+}
+
+/**
+ * The menu group surface.
+ *
+ * Wraps the official `DropdownMenuGroup` so every menu in the app gets
+ * the same container: the library's standalone-group shape, the
+ * standard (non-vibrant) container colour and the library's own
+ * elevations. The vibrant variant tints the whole group
+ * `tertiaryContainer`, which is too loud for the dense menus in this
+ * app.
+ *
+ * The official group puts the caller's `modifier` on the inner Column,
+ * so a scrolling menu keeps its rounded background intact — that is why
+ * this wrapper exists instead of a plain `DropdownMenuGroup` call.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexMenuGroup(
+    modifier: Modifier = Modifier,
+    selectable: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenuGroup(
+        shapes = MenuDefaults.groupShapes(
+            shape = RoundedCornerShape(LsexMenuContainerCorner),
+            // The library's inactive shape is 8dp smaller than the
+            // active one (16dp -> 8dp); the same step, on the app's
+            // scale.
+            inactiveShape = RoundedCornerShape(LsexMenuContainerCorner - 8.dp),
+        ),
+        modifier = modifier,
+        containerColor = MenuDefaults.groupStandardContainerColor,
+        contentPadding = lsexMenuGroupPadding(selectable = selectable),
+        content = content,
+    )
+}
+
+/** A divider between menu sections, with the official menu padding. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexMenuDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier.padding(MenuDefaults.HorizontalDividerPadding),
+    )
+}
+
+/**
+ * The shape of the menu item at [index] out of [count].
+ *
+ * This is the shape the library draws the item with — and therefore
+ * the shape the press highlight and the ripple are clipped to (the
+ * item is a `Surface` inside `DropdownMenuItemContent`). So this is
+ * where the app's "everything is round" look has to be enforced.
+ *
+ * The library's own geometry is the opposite: the bubble is 16dp and
+ * the items inside it are 4dp squares ("round bubble, square
+ * content"). Here the bubble is [LsexMenuContainerCorner] and the
+ * item corners are concentric with it:
+ *
+ *  - the corner that faces the bubble's edge is
+ *    [LsexMenuItemOuterCorner] (bubble minus the 4dp inset),
+ *  - the corner that faces the next item is
+ *    [LsexMenuItemInnerCorner],
+ *  - a lone item is entirely concentric, all four corners.
+ */
+private fun lsexMenuItemShape(index: Int, count: Int): Shape = when {
+    count <= 1 -> RoundedCornerShape(LsexMenuItemOuterCorner)
+    index == 0 -> RoundedCornerShape(
+        topStart = LsexMenuItemOuterCorner,
+        topEnd = LsexMenuItemOuterCorner,
+        bottomStart = LsexMenuItemInnerCorner,
+        bottomEnd = LsexMenuItemInnerCorner,
+    )
+    index == count - 1 -> RoundedCornerShape(
+        topStart = LsexMenuItemInnerCorner,
+        topEnd = LsexMenuItemInnerCorner,
+        bottomStart = LsexMenuItemOuterCorner,
+        bottomEnd = LsexMenuItemOuterCorner,
+    )
+    else -> RoundedCornerShape(LsexMenuItemInnerCorner)
+}
+
+/**
+ * Minimum width of a menu bubble: enough for a leading icon plus four
+ * CJK glyphs. The official popup sizes itself to its content, so a
+ * two-glyph menu would otherwise collapse into a slit.
+ */
+private val LsexMenuMinWidth: Dp = 140.dp
+
+/** Maximum width of a menu bubble: a long label must not reach the screen edge. */
+private val LsexMenuMaxWidth: Dp = 280.dp
+
+/**
+ * The official MD3 Expressive menu popup.
+ *
+ * The library's `DropdownMenuPopup` has no platform-default width, so
+ * the bubble is exactly as wide as its content. The min/max width
+ * constraints below restore a sane bubble size.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexMenuPopup(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    maxHeight: Dp? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenuPopup(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier
+            .widthIn(min = LsexMenuMinWidth, max = LsexMenuMaxWidth)
+            .then(maxHeight?.let { height -> Modifier.heightIn(max = height) } ?: Modifier),
+        content = content,
+    )
+}
+
+/**
+ * A text menu item with the library's shape morph.
+ *
+ * `shape` must be a `RoundedCornerShape`: the library only animates
+ * between corner radii when every shape in the set is one (see
+ * `ListItemShapes.shapeForInteraction` in material3 1.11.0-alpha07).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    DropdownMenuItem(
+        onClick = onClick,
+        text = { Text(text) },
+        shape = lsexMenuItemShape(index = index, count = count),
+        modifier = modifier,
+        leadingIcon = leadingIcon,
+        // 1.13 renamed the morph overload's trailing slot: the plain item
+        // still calls it `trailingIcon`, the shaped one `trailingContent`.
+        trailingContent = trailingIcon,
+        enabled = enabled,
+    )
+}
+
+// ── Expand / collapse ───────────────────────────────────────────────
+
+/**
+ * The collapse / expand animation for an accordion section.
+ *
+ * The height runs on the app's own MD3E bounce spec (`bouncySizeSpring`
+ * — the same voice as the `animateContentSize` calls elsewhere), because
+ * a section that grows IS a size change and the stock components do not
+ * cover that case. The alpha runs on the library's effects spec, which
+ * is critically damped: a cross-fade should not overshoot.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexExpandableSection(
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    enterSpec: FiniteAnimationSpec<IntSize> = bouncySizeSpring(),
+    exitSpec: FiniteAnimationSpec<IntSize> = bouncySizeSpring(),
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = expanded,
+        modifier = modifier,
+        enter = fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()) +
+            expandVertically(animationSpec = enterSpec),
+        exit = fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()) +
+            shrinkVertically(animationSpec = exitSpec),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            content()
+        }
+    }
+}
+
+// ── Buttons ─────────────────────────────────────────────────────────
+
+/**
+ * The official MD3 Expressive filled button, with the press morph on.
+ *
+ * The library's plain `Button` has two overloads: the one that takes
+ * a single `shape: Shape` and the one that takes a `shapes:
+ * ButtonShapes` pair. Only the second one morphs — it interpolates the
+ * resting shape into the pressed one on the effects motion token. The
+ * one-`shape` overload is static: it only ripples.
+ *
+ * The resting shape is unchanged by the switch: both overloads read the
+ * same token (`ButtonSmallTokens.ContainerShapeRound`), and this wrapper
+ * pins `contentPadding` to the same value the static overload used, so
+ * the label does not move. What changes is that pressing the button now
+ * travels to the official pressed corner.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    content: @Composable RowScope.() -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+        contentPadding = ButtonDefaults.ContentPadding,
+        content = content,
+    )
+}
+
+/**
+ * The official MD3 Expressive outlined button, with the press morph
+ * on. See [LsexButton] for why the `shapes` overload is the one that
+ * counts.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        modifier = modifier,
+        enabled = enabled,
+        contentPadding = ButtonDefaults.ContentPadding,
+        content = content,
+    )
+}
+
+/**
+ * The official MD3 Expressive icon button, with the press morph on.
+ *
+ * `IconButtonDefaults.shapes()` resolves to the same resting shape the
+ * static overload uses (`SmallIconButtonTokens.ContainerShapeRound`),
+ * so the icon does not move — only the press now travels to the
+ * official pressed corner.
+ */
+@Composable
+fun LsexIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    content: @Composable () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        shapes = IconButtonDefaults.shapes(),
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+        content = content,
+    )
+}
+
+// ── Page chrome ─────────────────────────────────────────────────────
+
+/**
+ * A page title that stays at the top while the page scrolls under it.
+ *
+ * Every page used to put its heading in the FIRST list item, so the
+ * title slid away with the content — on a long Settings page there was
+ * no anchor left at all, and on a subpage the back arrow scrolled out of
+ * reach. This is the pinned band instead: an opaque strip in the page's
+ * own colour, the title row, and a hairline that fades in once content
+ * has moved underneath (the MD3 "scrolled" state).
+ *
+ * [scrolled] is passed in — the caller reads it off its own
+ * `LazyListState` — so this band stays stateless and the same component
+ * serves the Settings stack and the two main pages.
+ *
+ * The band also OWNS the status bar strip. The app runs edge-to-edge, so
+ * whatever sits above the title is painted by the page — and while the
+ * page used to start below the inset, the strip above it kept the page
+ * colour while the scrolled band turned `surfaceContainer`, leaving a
+ * hard seam across the status bar. Painting the band from y = 0 puts the
+ * clock on the band it belongs to. The inset is applied here and not by
+ * the caller, and `windowInsetsPadding` consumes it, so a parent that
+ * already made room (the wide layout's sheet) gets no double padding.
+ */
+@Composable
+fun LsexPinnedTopBar(
+    scrolled: Boolean,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    // The MD3 "scrolled" state, in this app's tokens: the band takes one
+    // container step and grows a hairline, so the content that slides
+    // under it is visibly cut off rather than just disappearing.
+    val bandColor by animateColorAsState(
+        targetValue = if (scrolled) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            containerColor
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "pinnedTopBarBand",
+    )
+    val dividerAlpha by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "pinnedTopBarDivider",
+    )
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(bandColor)
+            // `safeDrawing`, not `statusBars`: a camera cutout can reach
+            // below the status bar strip, and the band must clear both.
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+            ),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+                .copy(alpha = dividerAlpha),
+        )
+    }
+}
+
+/**
+ * The app's ONE page header.
+ *
+ * Every page used to compose its own title row: Home and Share drew the
+ * wordmark straight into [LsexPinnedTopBar], Settings drew a
+ * `headlineMedium`, and each full-screen subpage hand-rolled a `Row` with a
+ * back button, its own padding and its own `titleLarge`. Same job, four
+ * different looks — and the hand-rolled ones did not reserve the status bar
+ * the same way, so the title jumped a few pixels whenever a transition
+ * landed.
+ *
+ * This is the single shape they all use now:
+ *
+ *  - the back button is an [LsexIconButton] in the SAME slot on every page,
+ *    so the arrow never moves between levels;
+ *  - the title takes `weight(1f)`, so trailing [actions] sit at the end
+ *    without any page computing its own spacer;
+ *  - the band is [LsexPinnedTopBar], which owns the status bar strip, the
+ *    scrolled tint and the hairline.
+ *
+ * [title] is a slot rather than a string because the two main pages show the
+ * wordmark, not text; both are rendered at the same style by
+ * [LsexPageTitle].
+ */
+@Composable
+fun LsexPageHeader(
+    scrolled: Boolean,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    title: @Composable () -> Unit,
+) {
+    LsexPinnedTopBar(
+        scrolled = scrolled,
+        containerColor = containerColor,
+        modifier = modifier,
+    ) {
+        if (onBack != null) {
+            LsexIconButton(onClick = onBack) {
+                Icon(
+                    MaterialSymbols.Outlined.Arrow_back,
+                    contentDescription = LocalStrings.current.back,
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+        }
+        // `heightIn(48.dp)` pins the band's height to the back arrow's touch
+        // target, so a subpage title and a root title sit on bars of exactly
+        // the same height. Without it the band measures the text line on root
+        // pages but the arrow on subpages, and every open/close shifts the
+        // title ~4dp. 48dp, not 40dp: `IconButton` applies
+        // `minimumInteractiveComponentSize`, so that is the arrow's real box.
+        Box(
+            Modifier.weight(1f).heightIn(min = 48.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            title()
+        }
+        actions()
+    }
+}
+
+/**
+ * The text title inside [LsexPageHeader].
+ *
+ * One style for every level of the app: a subpage is not "smaller" than the
+ * root, it only carries a back arrow. Pages that show the wordmark pass
+ * [LsexWordmark] to the same slot instead.
+ */
+@Composable
+fun LsexPageTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.headlineSmall,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}

@@ -16,10 +16,18 @@ compose.resources {
 
 kotlin {
     androidTarget {
-        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
     }
     jvm("desktop") {
-        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
+    }
+
+    compilerOptions {
+        // MiUIX's navigation runtime 0.9.4 is built with Kotlin 2.4.20,
+        // the same as this project now. The relaxed metadata check is
+        // kept because MiUIX's published metadata is newer than the
+        // compiler's own supported range in some 2.4.x point releases.
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
 
     sourceSets {
@@ -44,6 +52,9 @@ kotlin {
             implementation(compose.components.resources)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui.backhandler)
+            // MiUIX navigation runtime: the page transition + the edge
+            // swipe back. Components stay Material 3.
+            implementation(libs.miuix.nav)
             implementation(libs.material.symbols.outlined)
             implementation(libs.material.symbols.outlined.filled)
             implementation(libs.kotlinx.serialization.json)
@@ -72,6 +83,13 @@ kotlin {
         androidMain.dependencies {
             // rememberLauncherForActivityResult for the SAF file picker (M3).
             implementation(libs.androidx.activity.compose)
+            // The back-event source the navigation runtime listens to. MiUIX's
+            // NavDisplay registers its back handler on
+            // LocalNavigationEventDispatcherOwner; with no owner in the
+            // composition that registration is skipped entirely, so the
+            // system back button fell through to the activity and closed the
+            // app from any subpage. See platform/NavBack.kt.
+            implementation(libs.androidx.navigationevent.compose)
             // DocumentFile tree walking for the Folder picker.
             implementation(libs.androidx.documentfile)
             // QR scanner: CameraX preview + analysis, decoded with ZXing.
@@ -89,11 +107,12 @@ kotlin {
 android {
     namespace = "dev.kurokawa.localsend.expressive.shared"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 }

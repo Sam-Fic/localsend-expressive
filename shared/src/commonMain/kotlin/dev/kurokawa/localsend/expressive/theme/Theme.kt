@@ -11,12 +11,17 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kurokawa.localsend.expressive.app.AppSettings
+import dev.kurokawa.localsend.expressive.platform.LocalAppThemeDark
+import dev.kurokawa.localsend.expressive.platform.SyncSystemBarsAppearance
 import dev.kurokawa.localsend.expressive.resources.Res
 import dev.kurokawa.localsend.expressive.resources.gsf_display_bold
 import dev.kurokawa.localsend.expressive.resources.gsf_display_extrabold
@@ -112,15 +117,66 @@ internal val MonoDarkScheme = darkColorScheme(
     onError = Color(0xFF690005),
 )
 
+// ── The corner scale ────────────────────────────────────────────────
+//
+// Two big corners, one seam, and a formula for everything nested.
+//
+// This app is deliberately round — "bigger and softer than the classic
+// defaults" was the whole point of the expressive pass, and the corners are
+// the part of it you see from across the room. So there are exactly two
+// sizes, and both are large:
+//
+//   segment (28dp)  a row that belongs to a list group, a menu bubble
+//   card    (36dp)  a standalone card, tile, panel or sheet
+//
+// 28dp is what Material 3 Expressive itself gives a segmented list's group
+// ends (`ListTokens.ContainerShape = CornerLarge`), 36dp is its
+// `Shapes.extraLarge`, and both are the numbers this app shipped with.
+// Anything else — the 14dp / 16dp / 20dp card corners that had crept into a
+// handful of screens — is drift, not a design decision: it made one card
+// rounder than the one beside it.
+internal val LsexCornerSegment = 28.dp
+
+/** A standalone card, tile, panel or sheet. */
+internal val LsexCornerCard = 36.dp
+
+/** Where two segments of ONE group meet (M3 `CornerExtraSmall`). */
+internal val LsexCornerSeam = 4.dp
+
+/**
+ * The radius of a surface nested [inset] inside one of the two big ones.
+ *
+ * This is the concentric rule, as arithmetic instead of eyeballing:
+ * `inner + inset = outer`. A 42dp thumbnail sitting 16dp inside a 28dp row
+ * is 12dp; a menu item sitting 4dp inside the 28dp bubble is 24dp; the QR
+ * plate sitting 16dp inside a 36dp card is 20dp. Miss the inset and the two
+ * curves cross at the corner — the outer arc runs outside the inner one and
+ * the nesting stops reading as one object.
+ */
+internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLeast(0.dp)
+
+// The nestings this app actually has, and what each one resolves to:
+//
+//   menu bubble  28  --  4dp inset   -->  menu item       24
+//   list row     28  -- 16dp padding -->  42dp thumbnail  12
+//   card         36  -- 16dp padding -->  QR plate        20
+//
+// Everything new that sits inside one of the two tiers goes through
+// [lsexInnerCorner]. If a radius has to be typed by hand, the nesting is
+// almost certainly not concentric.
+
 // Material 3 Expressive shape scale: bigger and softer than the classic
 // defaults. (The JB alpha05 Shapes constructor only takes the five classic
 // tiers; expressive components derive their emphasized shapes from these.)
+// `large` and `extraLarge` are the two tiers above — the rest are the
+// library's own small steps, used by components (chips, text fields) that
+// are not "surfaces" in this sense.
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(16.dp),
     medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
+    large = RoundedCornerShape(LsexCornerSegment),
+    extraLarge = RoundedCornerShape(LsexCornerCard),
 )
 
 /** Wallpaper-derived scheme on Android; null where the platform has none. */
@@ -266,11 +322,24 @@ fun LocalSendExpressiveTheme(
         dark -> DarkScheme
         else -> LightScheme
     }
+    // The status bar and the navigation bar are drawn by the app (it runs
+    // edge-to-edge), so the platform only owns the GLYPH colour — and it
+    // picks that from the system dark mode, not from the theme above.
+    // Hand it the truth: the luminance of the surface actually on screen.
+    // Reading it off the scheme (instead of `dark`) keeps this correct for
+    // the dark-bodied Minus schemes that run in light mode.
+    val darkSurface = scheme.background.luminance() < 0.5f
+    SyncSystemBarsAppearance(dark = darkSurface)
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = motionScheme,
         shapes = ExpressiveShapes,
         typography = typography,
-        content = content,
-    )
+    ) {
+        // Full-screen dialogs compose in their own window and cannot be
+        // handed an argument, so the decision travels with the theme.
+        CompositionLocalProvider(LocalAppThemeDark provides darkSurface) {
+            content()
+        }
+    }
 }

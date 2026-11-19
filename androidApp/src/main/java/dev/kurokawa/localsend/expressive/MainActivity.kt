@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dev.kurokawa.localsend.expressive.platform.AppContextHolder
 import dev.kurokawa.localsend.expressive.platform.PermissionGate
@@ -33,8 +32,10 @@ class MainActivity : ComponentActivity() {
         // Insurance: never trap the user on the splash.
         Handler(Looper.getMainLooper()).postDelayed({ ready = true }, 5_000)
         // Edge-to-edge: the floating nav pill floats over the content;
-        // nothing paints a strip behind it.
-        enableEdgeToEdge()
+        // nothing paints a strip behind it. No scrims (see
+        // enableLsexEdgeToEdge) — the app's own surface shows through,
+        // and the theme owns the glyph colour.
+        enableLsexEdgeToEdge()
         // androidMain platform code (multicast lock, storage, SAF) needs a Context.
         AppContextHolder.appContext = applicationContext
         PermissionGate.launcher = { permissions -> multiplePermissions.launch(permissions) }

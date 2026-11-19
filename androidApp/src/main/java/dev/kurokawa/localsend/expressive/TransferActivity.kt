@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import dev.kurokawa.localsend.expressive.platform.AppContextHolder
@@ -22,7 +21,7 @@ import dev.kurokawa.localsend.expressive.ui.TransferSheet
 class TransferActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableLsexEdgeToEdge()
         AppContextHolder.appContext = applicationContext
         val service = Engine.service
         service.start()

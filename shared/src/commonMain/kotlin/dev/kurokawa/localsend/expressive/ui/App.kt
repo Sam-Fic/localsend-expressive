@@ -3877,13 +3877,26 @@ private fun DeviceCard(
         ) {
             Column {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            // LEFT padding is 0 on purpose: the avatar is 56dp, so its
+            // circle's center lands exactly at LsexCornerSegment (28dp)
+            // from the row's edge — the center of the card's large corner
+            // arc. That is the SAME concentric rule the Settings rows use
+            // (MinusLeadingChipInset: 28 − 40/2 = 8dp inset for a 40dp
+            // chip), generalized to this bigger avatar: inset = corner −
+            // diameter/2 = 28 − 56/2 = 0. Only the right inset is kept,
+            // to breathe next to the trailing action icons.
+            Modifier.padding(
+                start = 0.dp,
+                end = 12.dp,
+                top = 14.dp,
+                bottom = 14.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
                 shape = CircleShape,
                 color = lerp(scheme.primary, scheme.onPrimary, selectedProgress),
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(56.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -3893,6 +3906,7 @@ private fun DeviceCard(
                             ?: deviceIcon(device.info.deviceType),
                         contentDescription = null,
                         tint = lerp(scheme.onPrimary, scheme.primary, selectedProgress),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }

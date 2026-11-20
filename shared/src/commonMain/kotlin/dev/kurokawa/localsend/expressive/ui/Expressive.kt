@@ -270,7 +270,8 @@ fun LsexMenuGroup(
             shape = RoundedCornerShape(LsexMenuContainerCorner),
             // The library's inactive shape is 8dp smaller than the
             // active one (16dp -> 8dp); the same step, on the app's
-            // scale.
+            // scale. NOTE: this is a pressed/unpressed state delta, not
+            // a nested inset, so lsexInnerCorner does not apply here.
             inactiveShape = RoundedCornerShape(LsexMenuContainerCorner - 8.dp),
         ),
         modifier = modifier,

@@ -5,9 +5,7 @@ import com.composables.icons.materialsymbols.outlined.*
 import com.composables.icons.materialsymbols.outlinedfilled.*
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -35,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -160,23 +159,39 @@ fun QuickSaveConnectedGroup(
 }
 
 /**
- * The MD3E bounce (Ernest, v0.12.0): one spring voice for the places
+ * The MD3 Expressive bounce: one spring voice for the places
  * where content pops in or resizes by hand. Stock components already
  * follow MotionScheme.expressive(); these specs cover tab switches,
  * the transfer pill, expanding sections and list placement — a
  * visible single overshoot, never silly.
+ *
+ * These constants ARE the official Material 3 Expressive spring tokens
+ * (`ExpressiveMotionTokens.SpringFastSpatial*` = damping 0.6 / stiffness
+ * 800): the scheme's fastest, bounciest spatial spring. Grounding the
+ * house bounce on a real token (instead of hand-tuned 0.62/0.72 @ 400)
+ * keeps it on the official motion scale — same discipline as the corner
+ * tiers. These functions stay non-composable on purpose: call sites
+ * include default params and `Modifier.animateContentSize` where
+ * `MaterialTheme.motionScheme` isn't reachable, so the token values are
+ * mirrored here rather than read off the scheme.
  */
 fun bouncyFloatSpring(): SpringSpec<Float> =
-    spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
+    spring(dampingRatio = M3ESpringFastSpatialDamping, stiffness = M3ESpringFastSpatialStiffness)
 
 fun bouncySizeSpring(): SpringSpec<IntSize> =
-    spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+    spring(dampingRatio = M3ESpringFastSpatialDamping, stiffness = M3ESpringFastSpatialStiffness)
 
 fun bouncyOffsetSpring(): SpringSpec<IntOffset> =
-    spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+    spring(dampingRatio = M3ESpringFastSpatialDamping, stiffness = M3ESpringFastSpatialStiffness)
 
 fun bouncyDpSpring(): SpringSpec<Dp> =
-    spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+    spring(dampingRatio = M3ESpringFastSpatialDamping, stiffness = M3ESpringFastSpatialStiffness)
+
+/** Official M3E `ExpressiveMotionTokens.SpringFastSpatialDamping` (0.6). */
+private const val M3ESpringFastSpatialDamping = 0.6f
+
+/** Official M3E `ExpressiveMotionTokens.SpringFastSpatialStiffness` (800). */
+private const val M3ESpringFastSpatialStiffness = 800f
 
 // ── Menus ───────────────────────────────────────────────────────────
 
@@ -184,9 +199,9 @@ fun bouncyDpSpring(): SpringSpec<Dp> =
  * The menu bubble's corner radius.
  *
  * This app's surfaces are round, and they are all round by the SAME
- * amount: [LsexCornerLarge]. The library's own menu bubble is 16dp
+ * amount: [LsexCornerSegment]. The library's own menu bubble is 16dp
  * (`SegmentedMenuTokens.ContainerShape`), which reads as a small, tight
- * bubble next to a 28dp row. The bubble takes the app's large corner
+ * bubble next to a 36dp row. The bubble takes the app's big corner
  * instead, and every corner inside it is derived from this one number
  * (see [LsexMenuItemOuterCorner]).
  */
@@ -199,7 +214,7 @@ private val LsexMenuContainerCorner = LsexCornerSegment
  * (`DropdownMenuSelectableItemPadding`), so an item's corner and the
  * bubble's corner share one centre when the item's radius is the
  * bubble's radius minus this inset. That is the concentric rule:
- * inner radius + gap = outer radius. 28dp − 4dp = 24dp.
+ * inner radius + gap = outer radius. 36dp − 4dp = 32dp.
  */
 private val LsexMenuItemInset = 4.dp
 
@@ -548,15 +563,19 @@ fun LsexPinnedTopBar(
 ) {
     // The MD3 "scrolled" state, in this app's tokens: the band takes one
     // container step and grows a hairline, so the content that slides
-    // under it is visibly cut off rather than just disappearing.
-    val bandColor by animateColorAsState(
-        targetValue = if (scrolled) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            containerColor
-        },
+    // under it is visibly cut off rather than just disappearing. Float
+    // progress + lerp, not animateColorAsState — the Color converter behind
+    // that API freezes at its first-composition value on
+    // compose 1.13.0-alpha01 (DESIGN_SPEC §3.3).
+    val bandProgress by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
         animationSpec = tween(durationMillis = 200),
         label = "pinnedTopBarBand",
+    )
+    val bandColor = lerp(
+        containerColor,
+        MaterialTheme.colorScheme.surfaceContainer,
+        bandProgress,
     )
     val dividerAlpha by animateFloatAsState(
         targetValue = if (scrolled) 1f else 0f,

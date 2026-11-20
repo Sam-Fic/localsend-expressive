@@ -47,8 +47,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -580,115 +579,25 @@ internal fun AppScaffold(
         }
     }
 
-    // The pages live in a HorizontalPager (Ernest, 2026-11-15:
-    // "the app feels specially slow while sliding between pages").
-    // The pager tracks the finger and only draws the pages actually
-    // on screen; the old AnimatedContent crossfaded TWO full pages
-    // through an offscreen layer on every switch, taps included,
-    // and the swipe only fired after the finger lifted. `tab` stays
-    // the logical selection (the QS tile and share intents set it);
-    // the two are kept in sync both ways.
+    // The pages switch discretely (Ernest, 2026-11-21: the pager "felt
+    // weird" switching tabs). The official bottom-navigation pattern is
+    // a plain selected-destination swap — tap a destination, that pane
+    // shows — not a swipeable pager. The old HorizontalPager dragged in
+    // three problems to get right what the bar never needed: a back-gesture
+    // arbitration (`userScrollEnabled` yielding to MiUIX's edge swipe), a
+    // multi-page scroll that had to be walked one page at a time, and a
+    // `pendingTab` ownership marker so the pager's own settle steps could
+    // not rewrite `tab` mid-flight. Dropping the pager drops all three.
+    // `tab` is the single source of truth; the floating bar and the content
+    // both read it.
     // Hoisted so the Settings page keeps its scroll position when
-    // the pager disposes and recreates it across tab switches.
+    // AnimatedContent disposes and recreates it across tab switches.
     val settingsListState = rememberLazyListState()
     // How deep the Settings page stack currently is (reported by
-    // SettingsScreen). The pager below is a horizontal scrollable, and
-    // MiUIX's back gesture yields to any descendant that consumes the
-    // drag first (it watches movement on the Final pass, after children
-    // had the Main pass). Inside a freely swipeable pager that means the
-    // edge-swipe back could never engage — the pager flipped tabs
-    // instead. The pager gives up horizontal drags while a subpage is
-    // open; the tab bar still switches tabs, and the swipe goes to the
-    // navigation runtime.
+    // SettingsScreen). While a subpage is open it owns the whole screen —
+    // its back arrow / edge swipe returns — and the floating bar hides
+    // until the stack is back at its root.
     var settingsStackDepth by remember { mutableIntStateOf(1) }
-    val pagerState = rememberPagerState(initialPage = tab.ordinal) {
-        MainTab.entries.size
-    }
-    val pagerScrollEnabled = rootStack.size <= 1 && !(
-        pagerState.currentPage == MainTab.Settings.ordinal &&
-            settingsStackDepth > 1
-        )
-    // A tab tap can travel more than one page — Home to Settings is 0 -> 2.
-    // While that animation runs the pager reports the pages it crosses as
-    // `currentPage`/`settledPage`, and `isScrollInProgress` is not a reliable
-    // "this is mine" flag either: it drops to false between the internal
-    // settle steps of a multi-page scroll. The old write-back then read the
-    // MIDDLE page as a user selection, put it in `tab`, cancelled the scroll
-    // and left the user on the second tab. `pendingTab` is that missing
-    // ownership marker: while it is set, no pager value may change `tab`, and
-    // it is cleared only once the pager has actually arrived.
-    var pendingTab by remember { mutableStateOf<MainTab?>(null) }
-    LaunchedEffect(pagerState) {
-        // A swipe becomes the selection only once the pager has come to rest,
-        // so a half-swipe that springs back does not change tabs on the way.
-        snapshotFlow { pagerState.isScrollInProgress to pagerState.settledPage }
-            .collect { (scrolling, page) ->
-                val pending = pendingTab
-                when {
-                    // Own scroll still in flight (or interrupted mid-way by a
-                    // newer tap that replaced the marker): leave `tab` alone.
-                    pending != null ->
-                        if (!scrolling && page == pending.ordinal) pendingTab = null
-                    !scrolling -> {
-                        val newTab = MainTab.entries[page]
-                        if (newTab != tab) tab = newTab
-                        // Leaving the Settings page retires its depth
-                        // report: a share intent or the QS tile can move
-                        // the pager while a subpage is open, and the pager
-                        // disposes SettingsScreen — nothing else would
-                        // reset the depth, and the floating bar would stay
-                        // collapsed on the other tabs. Coming back,
-                        // SettingsScreen re-fires the report from its
-                        // (persisted) back stack.
-                        if (newTab != MainTab.Settings && settingsStackDepth > 1) {
-                            settingsStackDepth = 1
-                        }
-                    }
-                }
-            }
-    }
-    LaunchedEffect(tab) {
-        val target = tab.ordinal
-        // `settledPage`, never `currentPage`: `currentPage` is the page the
-        // pager is heading for, and after a multi-step scroll it can already
-        // read the NEXT tab while the pager is still resting on this one. An
-        // early return on that value skipped the scroll, and the collector
-        // then wrote the resting page straight back into `tab` — which is
-        // exactly what a dead tab tap looked like.
-        if (pagerState.settledPage == target) {
-            // Already there — this `tab` came FROM the pager (a swipe), so
-            // there is no scroll to own and nothing to wait for.
-            if (pendingTab == tab) pendingTab = null
-            return@LaunchedEffect
-        }
-        pendingTab = tab
-        // Walk one page at a time and keep walking until the pager reports
-        // the target. A single `animateScrollToPage(2)` from page 0 does
-        // not survive the trip: the pager's own settle takes the scroll
-        // mutex part-way and cancels the caller, which parked a Home ->
-        // Settings tap on Send. Stepping is never more than one page from
-        // where the pager actually is, and a step that gets cancelled is
-        // simply retried from the page it did reach.
-        var guard = 0
-        while (isActive && pagerState.settledPage != target && guard++ < 12) {
-            val from = pagerState.settledPage
-            val step = if (from < target) from + 1 else from - 1
-            try {
-                pagerState.animateScrollToPage(
-                    step,
-                    animationSpec = tween(170, easing = LsexEmphasizedEasing),
-                )
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                // The scope being gone means the effect was replaced by a
-                // newer tab, which owns `pendingTab` from here on — leave
-                // the marker alone so the pager cannot rewrite `tab` on its
-                // way out. Otherwise the scroll itself was pre-empted; the
-                // loop retries from wherever the pager stopped.
-                if (!isActive) throw e
-            }
-        }
-        if (pendingTab == tab) pendingTab = null
-    }
 
     // A root Surface, not just a background paint: the Surface is what
     // provides LocalContentColor (onBackground) to bare Texts. Without
@@ -729,12 +638,18 @@ internal fun AppScaffold(
         ) {
         entry<AppRoute.Root>(swipeDismiss = NavSwipeDirection.None) {
         val content: @Composable () -> Unit = {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = pagerScrollEnabled,
-            ) { page ->
-                when (MainTab.entries[page]) {
+            // Discrete destination swap (the official bottom-navigation
+            // pattern): the selected pane is composed, the others are not.
+            // A quiet crossfade keeps the switch from feeling abrupt without
+            // reintroducing a second full page sliding through an offscreen
+            // layer. State that must survive a switch is hoisted above
+            // (`settingsListState`) or retained by the page itself.
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "mainTabContent",
+            ) { current ->
+                when (current) {
                 MainTab.Home -> HomeScreen(
                     controller = controller,
                     settings = settings,

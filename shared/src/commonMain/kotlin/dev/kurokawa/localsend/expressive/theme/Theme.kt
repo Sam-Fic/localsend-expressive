@@ -137,11 +137,45 @@ internal val MonoDarkScheme = darkColorScheme(
 // rounder than the one beside it.
 internal val LsexCornerSegment = 28.dp
 
-/** A standalone card, tile, panel or sheet. */
+// Where 28dp shows up (components, not line numbers — those drift):
+//   • the whole segmented-group system — `lsexSegmentedShapes` /
+//     `minusSegmentShape` / `historyTileShape`, so every list row and group
+//     end in Settings, Share, device list, Inbox and History;
+//   • the segmented row itself — `LsexListTile`, `MinusSwitchRow`;
+//   • the nav pill — `PillNavItem` (resting shape);
+//   • the device card as a GROUP ROW — `DeviceCard` (lerp start);
+//   • tiles that sit in a group — `ConnectivityTile`, `OutboxJobCard` /
+//     `OutboxFileRow`, the rows in `ShareAppContent`, `TransferSheet`,
+//     `DraggableQueueRows`, `ShareScreen`.
+// It is also the menu bubble (`LsexMenuContainerCorner`), which then feeds
+// the concentric 24dp menu item (see [lsexInnerCorner]).
+
+/**
+ * A standalone card, tile, panel or sheet.
+ *
+ * Where 36dp shows up (components, not line numbers): `AppScaffold`'s global
+ * snackbar/prompt, the standalone cards on `HomeScreen` (e.g. "Your device"),
+ * `MediaBrowser`'s preview card, `DonateContent`'s cards, a standalone panel
+ * in `ShareScreen`, the `TransferSheet` panel itself, and
+ * `AvatarPickerDialog`. The rule of thumb: 36dp is what floats ALONE; a
+ * surface that joins a group takes [LsexCornerSegment] instead.
+ */
 internal val LsexCornerCard = 36.dp
 
 /** Where two segments of ONE group meet (M3 `CornerExtraSmall`). */
 internal val LsexCornerSeam = 4.dp
+
+/**
+ * The fully-rounded pill a surface morphs into when SELECTED.
+ *
+ * Two surfaces share this: a standalone [DeviceCard] (animated
+ * `Segment -> SelectedPill` on selection) and a bottom-nav pill
+ * ([PillNavItem] at rest). Both are "selected = fully round" targets, not
+ * nested surfaces, so the concentric rule does not apply — but the number
+ * lives here so the two can't drift apart. Not a third tier: it is a
+ * transient/selected state, never a resting surface.
+ */
+internal val LsexSelectedPillCorner = 50.dp
 
 /**
  * The radius of a surface nested [inset] inside one of the two big ones.

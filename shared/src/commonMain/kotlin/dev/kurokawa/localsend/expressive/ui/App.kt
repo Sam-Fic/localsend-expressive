@@ -345,7 +345,15 @@ fun AppRoot(controller: LocalSendController, onReady: () -> Unit = {}) {
         LocalSendExpressiveTheme(settings) {
             CompositionLocalProvider(LocalStrings provides stringsFor(settings.language)) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
-                AppScaffold(controller, settings)
+                // The startup tab is read ONCE from the persisted setting.
+                // `initialTab` seeds a rememberSaveable in AppScaffold, so a
+                // rotation / process restore keeps wherever the user was —
+                // this only decides a genuinely fresh launch.
+                val startupTab = when (settings.startupPage) {
+                    "send" -> MainTab.Share
+                    else -> MainTab.Home
+                }
+                AppScaffold(controller, settings, initialTab = startupTab)
                 // ONE splash per platform (v0.10.0, Ernest's verdict on
                 // the v0.9.0 double splash): Android shows ONLY its system
                 // splash (animated icon, dynamic-colored since v0.10.0) —
@@ -399,9 +407,9 @@ internal fun LsexWordmark(modifier: Modifier = Modifier) {
  * flying-arrows artwork is gone — the splash is the CURRENT app logo,
  * the gradient radar mark, spinning one full turn while it bounces
  * in on springs, over the theme's surface color so the dynamic /
- * chosen theme colors carry the whole splash. The wordmark fades in
- * at the bottom. Hardened: the completion callback fires from a
- * finally block, so no animation failure can trap the user here.
+ * chosen theme colors carry the whole splash. Hardened: the completion
+ * callback fires from a finally block, so no animation failure can trap
+ * the user here.
  *
  * The two spring constants below are a DELIBERATE exception to the
  * "animation timing comes from the official motion scheme" rule: the
@@ -456,14 +464,6 @@ internal fun SplashOverlay(onDone: () -> Unit) {
                         alpha = fade.value
                     },
             )
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 64.dp)
-                    .graphicsLayer { alpha = fade.value },
-            ) {
-                LsexWordmark()
-            }
         }
     }
 }
@@ -1448,18 +1448,18 @@ internal fun HomeScreen(
                 Row(
                     // Concentric with the card's 36dp top-left corner arc:
                     // the arc's center sits at (36, 36) from the card edge.
-                    // The avatar is 52dp (radius 26), so shifting it
-                    // left/up 8dp moves its center from (18+26, 18+26)=(44,44)
+                    // The avatar is 56dp (radius 28), so shifting it
+                    // left/up 10dp moves its center from (18+28, 18+28)=(46,46)
                     // to (36, 36) — exactly on the corner arc's center.
                     modifier = Modifier
                         .padding(18.dp)
-                        .offset(x = (-8).dp, y = (-8).dp),
+                        .offset(x = (-10).dp, y = (-10).dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(52.dp),
+                        modifier = Modifier.size(56.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -1467,7 +1467,7 @@ internal fun HomeScreen(
                                     ?: deviceIcon(local.deviceType),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier.size(28.dp),
                             )
                         }
                     }
@@ -3809,19 +3809,22 @@ private fun DeviceCard(
         ) {
             Column {
         Row(
-            // LEFT padding is 0 on purpose: the avatar is 56dp, so its
-            // circle's center lands exactly at LsexCornerSegment (28dp)
-            // from the row's edge — the center of the card's large corner
-            // arc. That is the SAME concentric rule the Settings rows use
-            // (MinusLeadingChipInset: 28 − 40/2 = 8dp inset for a 40dp
-            // chip), generalized to this bigger avatar: inset = corner −
-            // diameter/2 = 28 − 56/2 = 0. Only the right inset is kept,
-            // to breathe next to the trailing action icons.
+            // LEFT padding is 0 on purpose. The concentric rule the
+            // Settings rows use (MinusLeadingChipInset = corner −
+            // diameter/2) would ask for 36 − 56/2 = 8dp here, which puts
+            // a 56dp avatar's edge a hair from the card's edge — too
+            // cramped for an avatar this big. So this card deliberately
+            // breaks concentricity and keeps the avatar flush (inset 0);
+            // it read correctly at 28dp (28 − 28 = 0) and we kept that
+            // breathing room when the corners unified to 36dp
+            // (2026-11-21) rather than shove the avatar inward. Only the
+            // right inset is kept, to breathe next to the trailing
+            // action icons.
             Modifier.padding(
                 start = 0.dp,
                 end = 12.dp,
-                top = 14.dp,
-                bottom = 14.dp,
+                top = 12.dp,
+                bottom = 12.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -3838,7 +3841,7 @@ private fun DeviceCard(
                             ?: deviceIcon(device.info.deviceType),
                         contentDescription = null,
                         tint = lerp(scheme.onPrimary, scheme.primary, selectedProgress),
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                 }
             }
@@ -3874,7 +3877,7 @@ private fun DeviceCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = DeviceCardAvatarGap + 56.dp, end = 12.dp, bottom = 14.dp),
+                .padding(start = DeviceCardAvatarGap + 56.dp, end = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             DeviceInfoChip(
@@ -3914,15 +3917,12 @@ private fun DeviceCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        // The bar's ends follow the row's own bottom curve:
-                        // the standalone card's animated 28→36dp, a group
-                        // row's outer 28dp — its seam corners (4dp) are too
-                        // small to line a floating bar up with.
-                        horizontal = if (position == DeviceGroupPosition.Standalone) {
-                            lerp(LsexCornerSegment, LsexCornerCard, selectedProgress)
-                        } else {
-                            MinusGroupOuterCorner
-                        },
+                        // The bar's ends follow the row's own bottom curve,
+                        // inset = the card's corner radius. (Both tiers round
+                        // at the same 36dp now, so this is one number — the
+                        // selected-state radius drift was retired on
+                        // 2026-11-21 when the corners were unified.)
+                        horizontal = LsexCornerCard,
                     ),
                 color = scheme.primary,
                 trackColor = scheme.surfaceContainerHighest,
@@ -4138,12 +4138,13 @@ private val MinusGroupGap = 22.dp
 /**
  * The corner of a group's outer edge (first row's top, last row's bottom).
  *
- * [LsexCornerSegment] — the app's list tier, and the same corner Material 3
- * Expressive gives a segmented list's group ends
- * (`ListTokens.ContainerShape = CornerLarge` → `shapes.large` = 28dp). This
- * is deliberately large: the whole design language is "soft, round, big
+ * [LsexCornerSegment] — the app's big corner, which since 2026-11-21 is the
+ * same 36dp as the standalone cards (it was 28dp, M3 Expressive's
+ * `ListTokens.ContainerShape = CornerLarge` → `shapes.large`). This is
+ * deliberately large: the whole design language is "soft, round, big
  * radius", and shrinking the group ends to 20dp left the lists looking like
- * a different app than the 36dp cards sitting next to them.
+ * a different app than the 36dp cards sitting next to them — which is
+ * exactly why the two tiers were merged into one.
  */
 private val MinusGroupOuterCorner = LsexCornerSegment
 
@@ -4190,10 +4191,13 @@ private fun DeviceInfoChip(
  *
  * The cap arc (radius [LsexCornerSegment]) is centered `LsexCornerSegment`
  * in from the row's edge, so the 40dp chip centers on the same point:
- * 28 − 20 = 8dp of row background stays as a ring around the chip
- * (Ernest, 2026-11-19 — single-line rows measure 2× the corner, 56dp, and
+ * 36 − 20 = 16dp of row background stays as a ring around the chip
+ * (Ernest, 2026-11-19 — single-line rows measure 2× the corner, and
  * the chip sits on the cap arc's center). A multi-line row is taller than
  * the cap, so there its chip only keeps this X and centers vertically.
+ * The number moved 8 → 16dp when the corners were unified to 36dp
+ * (2026-11-21), so the circular chips now sit a touch further in — still
+ * concentric, just a wider ring.
  */
 private val MinusLeadingChipInset = LsexCornerSegment - MinusLeadingChipDiameter / 2
 
@@ -4204,7 +4208,9 @@ private val MinusLeadingChipInset = LsexCornerSegment - MinusLeadingChipDiameter
  * [LsexCornerSegment] and the leading slot now sits at
  * [MinusLeadingChipInset] from the edge (the same inset that puts the
  * circular chips concentric), so the thumbnail that lines up with them
- * rounds by `28 − 8 = 20`. Written as the formula rather than the number
+ * rounds by `36 − 16 = 20`. (It was `28 − 8 = 20` before the corners were
+ * unified, so the thumbnail's radius happens to be unchanged.) Written as
+ * the formula rather than the number
  * so it follows if either side moves — the row's vertical padding is 0dp
  * (the height comes from the container token), so only the horizontal
  * inset can be the reference: there is no radius that is concentric with
@@ -4334,8 +4340,8 @@ private fun MinusSwitchRow(
         modifier = Modifier.fillMaxWidth(),
         shapesOverride = ListItemDefaults.shapes(
             shape = resting,
-            // Selected: the corners round out to 28dp, the way the
-            // tile used to morph by hand.
+            // Selected: the corners round out to the app's big corner
+            // (36dp), the way the tile used to morph by hand.
             selectedShape = RoundedCornerShape(LsexCornerSegment),
             pressedShape = RoundedCornerShape(LsexCornerSegment),
             focusedShape = resting,
@@ -4559,6 +4565,14 @@ internal fun LsexSegmentedItem(
     count: Int,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    // Null = a STATIC (non-interactive) row: renders through
+    // SegmentedListItem's no-interaction overload so it keeps the same
+    // concentric geometry as its clickable neighbours — token
+    // contentPadding, the 8dp leading-chip inset, the CenterVertically
+    // row height, and the group-position `shapes` — but with no ripple
+    // or press morph. This is what the settings static rows (Appearance
+    // header, Quick-share tile) were missing: as bare `Surface` tiles
+    // their padding/chip/height never matched the clickable rows.
     onClick: (() -> Unit)? = null,
     leading: @Composable (() -> Unit)? = null,
     supporting: @Composable (() -> Unit)? = null,
@@ -4569,32 +4583,59 @@ internal fun LsexSegmentedItem(
     shapesOverride: ListItemShapes? = null,
     content: @Composable () -> Unit,
 ) {
-    SegmentedListItem(
-        selected = selected,
-        onClick = onClick ?: {},
-        modifier = modifier.fillMaxWidth(),
-        shapes = shapesOverride ?: lsexSegmentedShapes(index, count),
-        colors = lsexSegmentedColors(),
-        // The library's default (`ListItemDefaults.verticalAlignment()`) is
-        // only CenterVertically while the row is SHORT — past
-        // `InteractiveListVerticalAlignmentBreakpoint` it flips to Top, so
-        // a wrapped two-line subtitle pushes the text down and the leading
-        // icon floats high of the text block's center. The Minus look pins
-        // icon + text + trailing to one centered group at any row height.
-        verticalAlignment = Alignment.CenterVertically,
-        // Concentric leading chip + token-exact row heights; rows without
-        // a leading slot keep the text at the standard 16dp inset.
-        contentPadding =
-            if (leading == null) {
-                LsexRowContentPaddingNoLeading
-            } else {
-                LsexRowContentPaddingWithLeading
-            },
-        leadingContent = leading,
-        supportingContent = supporting,
-        trailingContent = trailing,
-        content = content,
-    )
+    // The shared Minus geometry: group-position resting shape, the
+    // library's press morph, segmented colours, and the concentric
+    // leading-chip content padding. Both the interactive and the static
+    // path below feed these in, so a static row is pixel-identical to a
+    // clickable one minus the interaction.
+    val shapes = shapesOverride ?: lsexSegmentedShapes(index, count)
+    val colors = lsexSegmentedColors()
+    // The library's default (`ListItemDefaults.verticalAlignment()`) is
+    // only CenterVertically while the row is SHORT — past
+    // `InteractiveListVerticalAlignmentBreakpoint` it flips to Top, so
+    // a wrapped two-line subtitle pushes the text down and the leading
+    // icon floats high of the text block's center. The Minus look pins
+    // icon + text + trailing to one centered group at any row height.
+    val alignment = Alignment.CenterVertically
+    // Concentric leading chip + token-exact row heights; rows without
+    // a leading slot keep the text at the standard 16dp inset.
+    val padding =
+        if (leading == null) {
+            LsexRowContentPaddingNoLeading
+        } else {
+            LsexRowContentPaddingWithLeading
+        }
+    if (onClick == null) {
+        // Non-interactive overload: same Surface/measure/shape machinery
+        // as the clickable rows, `onClick = null` so no ripple or press
+        // morph. This is what keeps a STATIC row concentric with its
+        // neighbours instead of drifting as a hand-padded tile.
+        SegmentedListItem(
+            shapes = shapes,
+            modifier = modifier,
+            verticalAlignment = alignment,
+            colors = colors,
+            contentPadding = padding,
+            leadingContent = leading,
+            supportingContent = supporting,
+            trailingContent = trailing,
+            content = content,
+        )
+    } else {
+        SegmentedListItem(
+            selected = selected,
+            onClick = onClick,
+            modifier = modifier,
+            shapes = shapes,
+            colors = colors,
+            verticalAlignment = alignment,
+            contentPadding = padding,
+            leadingContent = leading,
+            supportingContent = supporting,
+            trailingContent = trailing,
+            content = content,
+        )
+    }
 }
 
 /**
@@ -4834,6 +4875,7 @@ private fun MinusPickerRow(
     expanded: Boolean,
     icon: ImageVector,
     title: String,
+    subtitle: String? = null,
     value: String,
     onClick: () -> Unit,
     options: List<Pair<String, String>>,
@@ -4849,6 +4891,7 @@ private fun MinusPickerRow(
                 shape = shape,
                 icon = icon,
                 title = title,
+                subtitle = subtitle,
                 value = value,
                 expanded = expanded,
                 onClick = onClick,
@@ -5410,6 +5453,12 @@ internal fun SettingsScreen(
     var favoritesExpanded by rememberSaveable { mutableStateOf(true) }
     var favoriteDetail by remember { mutableStateOf<FavoriteDevice?>(null) }
 
+    // Which main tab a fresh launch lands on. The Share tab is labelled
+    // "Send" in the UI, so both the value and the label use that name.
+    val startupPageOptions = listOf(
+        "home" to strings.home,
+        "send" to strings.send,
+    )
     // Every language the official LocalSend ships (UiStrings.kt).
     val languageOptions = listOf("system" to "System") + UiLanguageOptions
     val deviceTypeOptions = listOf(
@@ -5502,7 +5551,7 @@ internal fun SettingsScreen(
                                             shape = CircleShape,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier
-                                                .size(60.dp)
+                                                .size(56.dp)
                                                 .clip(CircleShape)
                                                 .clickable { showAvatarPicker = true },
                                         ) {
@@ -5512,7 +5561,7 @@ internal fun SettingsScreen(
                                                         ?: deviceIcon(local.deviceType),
                                                     contentDescription = strings.changeAvatar,
                                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                                    modifier = Modifier.size(30.dp),
+                                                    modifier = Modifier.size(28.dp),
                                                 )
                                             }
                                         }
@@ -5814,33 +5863,36 @@ internal fun SettingsScreen(
                             add { _, _, shape ->
                                 // Appearance, laid out like Minus's appearance
                                 // screen: mode group, then the "Color scheme"
-                                // header over the morphing swatch row.
-                                MinusTile(shape) {
+                                // header over the morphing swatch row. This is
+                                // a STATIC row (not clickable), so it goes
+                                // through LsexSegmentedItem's no-interaction
+                                // path (`onClick = null`) — NOT a bare Surface
+                                // tile — so its leading chip inset, content
+                                // padding, row height and group-position
+                                // corners match the clickable rows around it.
+                                LsexSegmentedItem(
+                                    index = 0,
+                                    count = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shapesOverride = minusRowShapes(resting = shape),
+                                    onClick = null,
+                                    leading = {
+                                        MinusLeadingIcon(
+                                            MaterialSymbols.OutlinedFilled.Palette,
+                                            false,
+                                        )
+                                    },
+                                ) {
                                     Column(
-                                        Modifier.padding(vertical = 16.dp),
+                                        Modifier.padding(top = 16.dp, bottom = 16.dp),
                                         verticalArrangement =
                                             Arrangement.spacedBy(16.dp),
                                     ) {
-                                        Row(
-                                            Modifier.padding(horizontal = 16.dp),
-                                            verticalAlignment =
-                                                Alignment.CenterVertically,
-                                        ) {
-                                            MinusLeadingIcon(
-                                                MaterialSymbols.OutlinedFilled
-                                                    .Palette,
-                                                false,
-                                            )
-                                            Spacer(Modifier.width(16.dp))
-                                            Text(strings.appearance,
-                                                style = MaterialTheme.typography
-                                                    .bodyMediumEmphasized,
-                                            )
-                                        }
-                                        Column(
-                                            Modifier.padding(horizontal = 16.dp),
-                                        ) {
-                                            MinusThemeModeGroup(
+                                        Text(strings.appearance,
+                                            style = MaterialTheme.typography
+                                                .bodyMediumEmphasized,
+                                        )
+                                        MinusThemeModeGroup(
                                                 selectedIndex =
                                                     when (settings.themeMode) {
                                                         "light" -> 1
@@ -5859,7 +5911,6 @@ internal fun SettingsScreen(
                                                     )
                                                 },
                                             )
-                                        }
                                         Column(
                                             verticalArrangement =
                                                 Arrangement.spacedBy(8.dp),
@@ -5869,9 +5920,6 @@ internal fun SettingsScreen(
                                                     .labelMedium,
                                                 color = MaterialTheme.colorScheme
                                                     .onSurfaceVariant,
-                                                modifier = Modifier.padding(
-                                                    horizontal = 16.dp,
-                                                ),
                                             )
                                             val darkNow =
                                                 when (settings.themeMode) {
@@ -6000,6 +6048,28 @@ internal fun SettingsScreen(
                                 )
                             }
                             add { index, count, _ ->
+                                MinusPickerRow(
+                                    index = index,
+                                    count = count,
+                                    expanded = expandedPicker == "startupPage",
+                                    icon = MaterialSymbols.OutlinedFilled.Home,
+                                    title = strings.startupPage,
+                                    subtitle = strings.startupPageNote,
+                                    value = startupPageOptions
+                                        .firstOrNull { it.first == settings.startupPage }
+                                        ?.second ?: strings.home,
+                                    onClick = { togglePicker("startupPage") },
+                                    options = startupPageOptions,
+                                    selectedValue = settings.startupPage,
+                                    onSelect = { value ->
+                                        controller.updateSettings(
+                                            settings.copy(startupPage = value),
+                                        )
+                                        expandedPicker = null
+                                    },
+                                )
+                            }
+                            add { index, count, _ ->
                                 MinusSwitchRow(
                                     index = index,
                                     count = count,
@@ -6016,32 +6086,37 @@ internal fun SettingsScreen(
                             }
                             if (supportsQuickShareTile()) {
                                 add { _, _, shape ->
-                                    MinusTile(shape) {
-                                        Row(
-                                            Modifier.padding(
-                                                horizontal = 16.dp, vertical = 12.dp,
-                                            ),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
+                                    // STATIC row (not clickable): route through
+                                    // LsexSegmentedItem's no-interaction path so
+                                    // its chip inset, content padding, row height
+                                    // and group-position corners match the
+                                    // clickable rows — not a bare Surface tile.
+                                    LsexSegmentedItem(
+                                        index = 0,
+                                        count = 1,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shapesOverride = minusRowShapes(resting = shape),
+                                        onClick = null,
+                                        leading = {
                                             MinusLeadingIcon(
                                                 MaterialSymbols.OutlinedFilled.Share,
                                                 false,
                                             )
-                                            Spacer(Modifier.width(16.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                Text(strings.quickShareTile,
-                                                    style = MaterialTheme.typography
-                                                        .bodyMediumEmphasized,
-                                                )
-                                                Text(
-                                                    strings.quickTileNote,
-                                                    style = MaterialTheme.typography
-                                                        .bodySmall,
-                                                    color = MaterialTheme.colorScheme
-                                                        .onSurfaceVariant,
-                                                )
-                                            }
-                                        }
+                                        },
+                                        supporting = {
+                                            Text(
+                                                strings.quickTileNote,
+                                                style = MaterialTheme.typography
+                                                    .bodySmall,
+                                                color = MaterialTheme.colorScheme
+                                                    .onSurfaceVariant,
+                                            )
+                                        },
+                                    ) {
+                                        Text(strings.quickShareTile,
+                                            style = MaterialTheme.typography
+                                                .bodyMediumEmphasized,
+                                        )
                                     }
                                 }
                             }

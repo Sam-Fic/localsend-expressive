@@ -1282,14 +1282,13 @@ private fun LsexFloatingNavBar(
     HorizontalFloatingToolbar(
         expanded = true,
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
-        // The library's default shadow elevation is Level0 — a flat pill
-        // (the token is still a TODO upstream). The transfer pill above
-        // casts a 6dp shadow though, so the two read as different
-        // families stacked on each other; the bar casts the same 6dp and
-        // the column reads as one floating unit. `collapsed` matches so
-        // the TalkBack force-collapse doesn't flatten it mid-state.
-        expandedShadowElevation = 6.dp,
-        collapsedShadowElevation = 6.dp,
+        // M3 Expressive lifts surfaces with tonal color, not drop shadows —
+        // the library's default is already Level0 (a flat pill; the Level3
+        // token is still a TODO upstream). Pin it explicitly on both states
+        // so the TalkBack force-collapse doesn't pop a shadow mid-state;
+        // the bar's SurfaceContainer fill separates it from the page.
+        expandedShadowElevation = 0.dp,
+        collapsedShadowElevation = 0.dp,
         modifier = modifier,
     ) {
         Spacer(Modifier.width(4.dp))
@@ -1530,7 +1529,15 @@ internal fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        // Concentric with the card's 36dp top-left corner arc:
+                        // the arc's center sits at (36, 36) from the card edge.
+                        // The avatar is 52dp (radius 26), so shifting it
+                        // left/up 8dp moves its center from (18+26, 18+26)=(44,44)
+                        // to (36, 36) — exactly on the corner arc's center.
+                        modifier = Modifier.offset(x = (-8).dp, y = (-8).dp),
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
@@ -1557,7 +1564,21 @@ internal fun HomeScreen(
                     // Ernest (2026-11-13): the chips read (IP) (Port)
                     // (Protocol) — the current IP replaces the HTTPS
                     // chip in this view.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Concentric with the card's 36dp bottom-left corner arc:
+                    // the leading chip is a 24dp pill (radius 12), so its
+                    // left arc center must sit at (36, 36) from the card
+                    // corner to share the card arc's center. The column's
+                    // 18dp padding puts the row's origin at (18, ...); the
+                    // chips' natural bottom-left lands the leading arc center
+                    // at (10+12, bottom-inset+12) = (22, ...) — 14dp short
+                    // horizontally and 6dp low vertically. Shift right 14dp
+                    // + up 6dp so the leading chip's arc center lands on
+                    // (36, 36), concentric with the card's bottom-left arc
+                    // (the same rule the avatar above follows).
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.offset(x = 14.dp, y = (-6).dp),
+                    ) {
                         InfoChip(localIp ?: "No IP")
                         InfoChip("Port ${local.port}")
                         InfoChip("Protocol 2.2")
@@ -1939,9 +1960,12 @@ internal fun HomeScreen(
                     },
                     onClick = { historyExpanded = !historyExpanded },
                     leading = {
-                        Icon(
+                        // Settings-page treatment: the row's icon rides on a
+                        // circular chip, concentric with the row's leading
+                        // corner (LsexSegmentedItem applies the chip inset).
+                        MinusLeadingIcon(
                             MaterialSymbols.Outlined.History,
-                            contentDescription = null,
+                            active = false,
                         )
                     },
                     trailing = {
@@ -3910,49 +3934,14 @@ private fun DeviceCard(
                     )
                 }
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    device.info.alias,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = lerp(
-                            scheme.surfaceContainerHighest,
-                            scheme.onPrimary.copy(alpha = 0.22f),
-                            selectedProgress,
-                        ),
-                    ) {
-                        Text(
-                            device.info.deviceModel ?: device.info.deviceType?.name ?: "device",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = content,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            maxLines = 1,
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = lerp(
-                            scheme.surfaceContainerHighest,
-                            scheme.onPrimary.copy(alpha = 0.22f),
-                            selectedProgress,
-                        ),
-                    ) {
-                        Text(
-                            device.ip,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = content,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
+            Spacer(Modifier.width(DeviceCardAvatarGap))
+            Text(
+                device.info.alias,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             LsexIconButton(onClick = onInfo) {
                 Icon(
                     MaterialSymbols.Outlined.Info,
@@ -3971,6 +3960,43 @@ private fun DeviceCard(
                     },
                 )
             }
+        }
+        // The model / IP / port chips live on their own line under the
+        // header row, aligned with the name column (avatar + gap in) so
+        // they read as metadata, not as part of the tappable header.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = DeviceCardAvatarGap + 56.dp, end = 12.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DeviceInfoChip(
+                text = device.info.deviceModel ?: device.info.deviceType?.name ?: "device",
+                container = lerp(
+                    scheme.surfaceContainerHighest,
+                    scheme.onPrimary.copy(alpha = 0.22f),
+                    selectedProgress,
+                ),
+                content = content,
+            )
+            DeviceInfoChip(
+                text = device.ip,
+                container = lerp(
+                    scheme.surfaceContainerHighest,
+                    scheme.onPrimary.copy(alpha = 0.22f),
+                    selectedProgress,
+                ),
+                content = content,
+            )
+            DeviceInfoChip(
+                text = "Port ${device.info.port}",
+                container = lerp(
+                    scheme.surfaceContainerHighest,
+                    scheme.onPrimary.copy(alpha = 0.22f),
+                    selectedProgress,
+                ),
+                content = content,
+            )
         }
             }
         }
@@ -4221,6 +4247,37 @@ private val MinusGroupInnerCorner = LsexCornerSeam
 
 /** The circular chip a row's leading slot carries ([MinusLeadingIcon]). */
 private val MinusLeadingChipDiameter = 40.dp
+
+/**
+ * The avatar→text gap in [DeviceCard], kept a named constant so the first
+ * info pill's leading corner can be derived from it instead of a parallel
+ * magic number.
+ */
+private val DeviceCardAvatarGap = 14.dp
+
+/**
+ * One metadata chip (model / IP / port) on the DeviceCard's info line — a
+ * stadium label that sits under the header row, aligned with the name column.
+ */
+@Composable
+private fun DeviceInfoChip(
+    text: String,
+    container: Color,
+    content: Color,
+) {
+    Surface(
+        shape = CircleShape,
+        color = container,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = content,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            maxLines = 1,
+        )
+    }
+}
 
 /**
  * The leading inset that puts the chip's circle CONCENTRIC with the row's
@@ -7348,13 +7405,16 @@ private fun HistoryRowItem(
         modifier = modifier,
         onClick = onClick,
         leading = {
-            Icon(
+            // Settings-page treatment: history entries ride their
+            // download / send glyph on a circular chip too, matching the
+            // History header above.
+            MinusLeadingIcon(
                 if (entry.incoming) {
                     MaterialSymbols.Outlined.Download
                 } else {
                     MaterialSymbols.Outlined.Send
                 },
-                contentDescription = null,
+                active = false,
             )
         },
         supporting = {

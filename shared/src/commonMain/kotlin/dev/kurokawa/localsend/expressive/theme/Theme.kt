@@ -119,39 +119,27 @@ internal val MonoDarkScheme = darkColorScheme(
 
 // ── The corner scale ────────────────────────────────────────────────
 //
-// ONE big corner, one seam, and a formula for everything nested.
+// Two big corners, one seam, and a formula for everything nested.
 //
 // This app is deliberately round — "bigger and softer than the classic
 // defaults" was the whole point of the expressive pass, and the corners are
-// the part of it you see from across the room. As of 2026-11-21 the two big
-// radii were UNIFIED: everything that used to round at 28dp (list group
-// ends / menu bubble / tiles) now rounds at the same 36dp as the standalone
-// cards. So there is exactly one big size:
+// the part of it you see from across the room. So there are exactly two
+// sizes, and both are large:
 //
-//   big (36dp)  a row that belongs to a list group, a menu bubble, and a
-//               standalone card, tile, panel or sheet alike
+//   segment (28dp)  a row that belongs to a list group, a menu bubble
+//   card    (36dp)  a standalone card, tile, panel or sheet
 //
-// 36dp is Material 3 Expressive's `Shapes.extraLarge` (the segment tier used
-// to be `CornerLarge` = 28dp, but the two were merged so a group row and the
-// card next to it read as the same object). Anything else — the 14dp / 16dp /
-// 20dp card corners that had crept into a handful of screens — is drift, not
-// a design decision: it made one card rounder than the one beside it.
-internal val LsexCornerCard = 36.dp
+// 28dp is what Material 3 Expressive itself gives a segmented list's group
+// ends (`ListTokens.ContainerShape = CornerLarge`), 36dp is its
+// `Shapes.extraLarge`, and both are the numbers this app shipped with.
+// (These were briefly unified to a single 36dp on 2026-11-21, then reverted
+// the same day — the two-tier split is the intended design.) Anything else —
+// the 14dp / 16dp / 20dp card corners that had crept into a handful of
+// screens — is drift, not a design decision: it made one card rounder than
+// the one beside it.
+internal val LsexCornerSegment = 28.dp
 
-/**
- * The segment tier, now unified with [LsexCornerCard] at 36dp.
- *
- * Kept as a separate name (not inlined at every call site) because the two
- * still read differently in the code: `Segment` means "joins a group / menu
- * bubble", `Card` means "floats alone". The distinction is semantic now, not
- * numeric. Every place that derives a nested radius goes through
- * [lsexInnerCorner], so the menu item / leading chip / thumbnail all follow
- * this number automatically.
- */
-internal val LsexCornerSegment = LsexCornerCard
-
-// Where the unified 36dp shows up (components, not line numbers — those
-// drift):
+// Where 28dp shows up (components, not line numbers — those drift):
 //   • the whole segmented-group system — `lsexSegmentedShapes` /
 //     `minusSegmentShape` / `historyTileShape`, so every list row and group
 //     end in Settings, Share, device list, Inbox and History;
@@ -160,12 +148,21 @@ internal val LsexCornerSegment = LsexCornerCard
 //   • the device card as a GROUP ROW — `DeviceCard` (lerp start);
 //   • tiles that sit in a group — `ConnectivityTile`, `OutboxJobCard` /
 //     `OutboxFileRow`, the rows in `ShareAppContent`, `TransferSheet`,
-//     `DraggableQueueRows`, `ShareScreen`;
-//   • the standalone cards — `AppScaffold`'s snackbar/prompt, Home's
-//     "Your device", `MediaBrowser` preview, `DonateContent`, the
-//     `TransferSheet` panel, `AvatarPickerDialog`.
+//     `DraggableQueueRows`, `ShareScreen`.
 // It is also the menu bubble (`LsexMenuContainerCorner`), which then feeds
-// the concentric 32dp menu item (see [lsexInnerCorner]).
+// the concentric 24dp menu item (see [lsexInnerCorner]).
+
+/**
+ * A standalone card, tile, panel or sheet.
+ *
+ * Where 36dp shows up (components, not line numbers): `AppScaffold`'s global
+ * snackbar/prompt, the standalone cards on `HomeScreen` (e.g. "Your device"),
+ * `MediaBrowser`'s preview card, `DonateContent`'s cards, a standalone panel
+ * in `ShareScreen`, the `TransferSheet` panel itself, and
+ * `AvatarPickerDialog`. The rule of thumb: 36dp is what floats ALONE; a
+ * surface that joins a group takes [LsexCornerSegment] instead.
+ */
+internal val LsexCornerCard = 36.dp
 
 /** Where two segments of ONE group meet (M3 `CornerExtraSmall`). */
 internal val LsexCornerSeam = 4.dp
@@ -186,20 +183,19 @@ internal val LsexSelectedPillCorner = 50.dp
  * The radius of a surface nested [inset] inside one of the two big ones.
  *
  * This is the concentric rule, as arithmetic instead of eyeballing:
- * `inner + inset = outer`. A 42dp thumbnail sitting 16dp inside a 36dp row
- * is 20dp; a menu item sitting 4dp inside the 36dp bubble is 32dp; the QR
- * plate sitting 16dp inside a 36dp card is 20dp. Miss the inset and the two
+ * `inner + inset = outer`. A 42dp thumbnail sitting 8dp inside a 28dp row
+ * (the leading-slot inset) is 20dp; a menu item sitting 4dp inside the 28dp
+ * bubble is 24dp; the QR plate sitting 16dp inside a 36dp card is 20dp. Miss the inset and the two
  * curves cross at the corner — the outer arc runs outside the inner one and
  * the nesting stops reading as one object.
  */
 internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLeast(0.dp)
 
-// The nestings this app actually has, and what each one resolves to (all
-// under the single 36dp big corner):
+// The nestings this app actually has, and what each one resolves to:
 //
-//   menu bubble  36  --  4dp inset   -->  menu item       32
-//   list row     36  -- 16dp padding -->  42dp thumbnail  20
-//   card         36  -- 16dp padding -->  QR plate        20
+//   menu bubble  28  --  4dp inset      -->  menu item       24
+//   list row     28  -- 8dp leading slot -->  42dp thumbnail  20
+//   card         36  -- 16dp padding     -->  QR plate        20
 //
 // Everything new that sits inside one of the two tiers goes through
 // [lsexInnerCorner]. If a radius has to be typed by hand, the nesting is

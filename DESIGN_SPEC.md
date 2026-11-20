@@ -8,23 +8,23 @@
 
 ## 0. 一句话总纲
 
-LSEx 是一个**刻意做得比 Material 3 默认更大、更软、更圆**的 Material 3 Expressive 应用。它的一致性来自一套很小的 token（一个大圆角 + 一个接缝 + 一个同心公式），以及"所有嵌套都过同一个公式"的纪律。**任何手写 dp 圆角、任何绕过公式的嵌套，几乎一定破坏了同心。**
+LSEx 是一个**刻意做得比 Material 3 默认更大、更软、更圆**的 Material 3 Expressive 应用。它的一致性来自一套很小的 token（两个大圆角 + 一个接缝 + 一个同心公式），以及"所有嵌套都过同一个公式"的纪律。**任何手写 dp 圆角、任何绕过公式的嵌套，几乎一定破坏了同心。**
 
 ---
 
 ## 1. 圆角尺度（The corner scale）
 
-这是整套设计最重要的部分。**只有一个大圆角，一个接缝，和一个公式。**
+这是整套设计最重要的部分。**只有两个大圆角，一个接缝，和一个公式。**
 
-### 1.1 一个 tier（2026-11-21 起两档合一）
+### 1.1 两个 tier
 
 | Token | 值 | 用途 |
 |---|---|---|
-| `LsexCornerCard` | **36dp** | **唯一的大圆角档**：独立卡片、tile、面板、sheet、列表组的行/组端、菜单气泡，全都用它。对应 M3 的 `Shapes.extraLarge`。 |
-| `LsexCornerSegment` | **= `LsexCornerCard`（36dp）** | 名字保留，语义仍是"属于某个组 / 菜单气泡"，但现在**数值等于 36**。历史上是 28dp（M3 Expressive 的 `ListTokens.ContainerShape = CornerLarge`），已与卡片档合并。 |
+| `LsexCornerSegment` | **28dp** | 属于列表组的行、菜单气泡。对应 M3 Expressive 的 `ListTokens.ContainerShape = CornerLarge`。 |
+| `LsexCornerCard` | **36dp** | 独立卡片、tile、面板、sheet。对应 M3 的 `Shapes.extraLarge`。 |
 | `LsexCornerSeam` | **4dp** | **同一组**内两段相接处的内角（对应 M3 `CornerExtraSmall`）。 |
 
-> **为什么合并：** "bigger and softer" 是 expressive pass 的核心目标。原来的 28dp（列表档）/ 36dp（卡片档）让相邻的组行和卡片圆角差 8dp，读起来像两种表面。2026-11-21 统一到 36dp，一张组行和它旁边的卡片现在是同一个圆角。历史上更早几个页面混进过 14/16/20dp 的卡片圆角，那不是设计决策而是**漂移**——发现手写 dp 圆角就当漂移处理。**别再加回第二个静息档。**
+> **为什么只有两个：** "bigger and softer" 是 expressive pass 的核心目标，圆角是最远就能看见的部分。历史上几个页面混进过 14/16/20dp 的卡片圆角，那不是设计决策而是**漂移**——它让相邻两张卡一张比另一张更圆。发现手写 dp 圆角就当漂移处理。
 
 ### 1.2 同心公式（The concentric rule）
 
@@ -44,11 +44,11 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 | 外层 | inset | 内层圆角 |
 |---|---|---|
-| 菜单气泡 36dp | 4dp（菜单项 inset） | `lsexInnerCorner(36, 4)` = **32dp** |
-| 列表行 36dp | 16dp（行内边距） | 42dp 缩略图 → **20dp** |
+| 菜单气泡 28dp | 4dp（菜单项 inset） | `lsexInnerCorner(28, 4)` = **24dp** |
+| 列表行 28dp | 8dp（前导槽 inset `MinusLeadingChipInset`） | 42dp 缩略图 → **20dp** |
 | 卡片 36dp | 16dp（行内边距） | QR 底板 → **20dp** |
 
-> **纪律：** 任何新放进这个 tier 里的东西，圆角都走 `lsexInnerCorner`。**如果一个半径必须手敲数字，那这个嵌套几乎肯定不同心。**
+> **纪律：** 任何新放进这两个 tier 里的东西，圆角都走 `lsexInnerCorner`。**如果一个半径必须手敲数字，那这个嵌套几乎肯定不同心。**
 
 ### 1.3 同心设计的两种手法
 
@@ -56,10 +56,10 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 **(a) 前导 chip / avatar 的圆心对齐行角弧**
 
-一行 36dp 圆角的前导处，角弧的**圆心**位于距行顶点 `(36, 36)` 处。要让一个圆形 chip 与该弧同心，就把 chip 的圆心也放在 `(36, 36)`：
+一行 28dp 圆角的前导处，角弧的**圆心**位于距行顶点 `(28, 28)` 处。要让一个圆形 chip 与该弧同心，就把 chip 的圆心也放在 `(28, 28)`：
 
-- 设置页 40dp chip：`inset = 36 − 40/2 = 16dp` → `MinusLeadingChipInset`（统一到 36dp 后由 8dp 变 16dp，圆形 chip 往里挪，环更宽）
-- 设备卡 56dp avatar：**刻意偏离同心**。纯同心要 `36 − 56/2 = 8dp`，会把 56dp 头像几乎贴死卡片左边缘，太挤；实际保持左边距 0，留呼吸感。这是本项目唯一公开的同心例外，代码注释已标明。
+- 设置页 40dp chip：`inset = 28 − 40/2 = 8dp` → `MinusLeadingChipInset`
+- 设备卡 56dp avatar：`inset = 28 − 56/2 = 0dp`（圆心正好落在弧心上）
 - "Your device" 卡 52dp avatar（现在是胶囊卡 stadium，端帽半圆弧心在 `(高/2, 高/2)` = `(44,44)`）：`padding(18)` 让 avatar 圆心正好落在 `(18+26, 18+26) = (44,44)`，无需 offset。旧版是 36dp 角卡时曾用 `offset(-8,-8)`，改胶囊后已删除。
 
 **(b) 用位置平移把元素"推"到弧心上**
@@ -74,13 +74,13 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 ## 2. 分组列表（Segmented group）
 
-LSEx 的列表不是一张卡包一堆行，而是**一组贴在页面背景上的分段 tile**：组首/组尾 36dp，组中间 4dp，相邻 tile 之间一条细缝。
+LSEx 的列表不是一张卡包一堆行，而是**一组贴在页面背景上的分段 tile**：组首/组尾 28dp，组中间 4dp，相邻 tile 之间一条细缝。
 
 ### 2.1 组几何
 
 | Token | 值 | 含义 |
 |---|---|---|
-| `MinusGroupOuterCorner` | 36dp | 组首/组尾的外角 |
+| `MinusGroupOuterCorner` | 28dp | 组首/组尾的外角 |
 | `MinusGroupInnerCorner` | 4dp（`LsexCornerSeam`） | 组内相接处的角 |
 | `ListItemDefaults.SegmentedGap` | **2dp** | 同组相邻两行的缝（直接采用 M3 Expressive 官方行缝 token） |
 | `MinusGroupGap` | 22dp | 组与组之间的间距 |
@@ -90,10 +90,10 @@ LSEx 的列表不是一张卡包一堆行，而是**一组贴在页面背景上�
 形状由 `minusSegmentShape(first, last)` / `historyTileShape(index, count)` 按位置给：
 
 ```
-Standalone / 单行      → 四角 36dp
-GroupFirst             → 上角 36dp，下角 4dp
+Standalone / 单行      → 四角 28dp
+GroupFirst             → 上角 28dp，下角 4dp
 GroupMiddle            → 四角 4dp
-GroupLast              → 上角 4dp，下角 36dp
+GroupLast              → 上角 4dp，下角 28dp
 ```
 
 ### 2.2 组的实现模式
@@ -202,14 +202,14 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 | `LsexIconButton` | 官方 expressive icon button |
 | `LsexSegmentedItem` | **本应用列表行**，包 `SegmentedListItem`，按 index/count 给组位置形状，按 leading 有无切 content padding |
 | `LsexListTile` | 文本 slot 便捷封装（headline + supporting） |
-| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` | 菜单。气泡 36dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 32dp（同心），项间缝 12dp |
+| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` | 菜单。气泡 28dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 24dp（同心），项间缝 12dp |
 | `LsexExpandableSection` | 可展开分组，自带高度动画 |
 | `LsexPinnedTopBar` / `LsexPageHeader` | 顶栏 / 页头 |
 | `PillChevron` | 竖向 24×40dp 胶囊 chevron，放可展开分组的 trailing |
 | `MinusLeadingIcon` / `MinusLeadingIconSpaced` | 前导圆 chip（40dp 底 + 20dp glyph），同心 inset |
 | `InfoChip` | 信息小 pill（CircleShape，labelMedium） |
 
-**菜单同心**是同心规则的一个完整实例：气泡 36dp，菜单项 inset 4dp，所以菜单项外角 = `lsexInnerCorner(36, 4)` = 32dp，项间缝用 12dp（而非官方的"方角 inside 圆气泡"）。
+**菜单同心**是同心规则的一个完整实例：气泡 28dp，菜单项 inset 4dp，所以菜单项外角 = `lsexInnerCorner(28, 4)` = 24dp，项间缝用 12dp（而非官方的"方角 inside 圆气泡"）。
 
 ---
 
@@ -243,7 +243,7 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 
 新增或修改任何 UI 前，过一遍：
 
-- [ ] 圆角是不是只有 36dp / 4dp（接缝）？（选中态药丸 50dp 是瞬时态不算）有没有手敲的 dp 圆角 = 漂移？
+- [ ] 圆角是不是只有 28dp / 36dp / 4dp（接缝）？有没有手敲的 dp 圆角 = 漂移？
 - [ ] 嵌套的子表面圆角是否过了 `lsexInnerCorner`？
 - [ ] 前导图标是否骑在圆 chip 上（不是裸 Icon）？chip/ avatar 是否与行角弧同心？
 - [ ] 用 `offset` 做同心平移时，是否用实测像素验证了弧心重合？

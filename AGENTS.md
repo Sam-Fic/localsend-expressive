@@ -27,7 +27,7 @@
 
 | 问题 | 答案 |
 |---|---|
-| 大圆角是多少？ | **只有一档 36dp**（列表组/行/菜单/卡片全统一，2026-11-21 起两档合一） |
+| 两个大圆角是多少？ | 行/组 28dp，卡片 36dp |
 | 同一组的接缝是多少？ | 4dp，行间距 3dp |
 | 嵌套圆角怎么算？ | `lsexInnerCorner(outer, inset)` = outer − inset |
 | 选中态换色怎么写？ | `animateFloatAsState` 进度 + `lerp`，**不用** `animateValueAsState` |

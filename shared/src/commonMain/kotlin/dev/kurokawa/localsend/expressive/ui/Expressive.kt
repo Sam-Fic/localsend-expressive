@@ -201,7 +201,7 @@ private const val M3ESpringFastSpatialStiffness = 800f
  * This app's surfaces are round, and they are all round by the SAME
  * amount: [LsexCornerSegment]. The library's own menu bubble is 16dp
  * (`SegmentedMenuTokens.ContainerShape`), which reads as a small, tight
- * bubble next to a 36dp row. The bubble takes the app's big corner
+ * bubble next to a 28dp row. The bubble takes the app's large corner
  * instead, and every corner inside it is derived from this one number
  * (see [LsexMenuItemOuterCorner]).
  */
@@ -214,7 +214,7 @@ private val LsexMenuContainerCorner = LsexCornerSegment
  * (`DropdownMenuSelectableItemPadding`), so an item's corner and the
  * bubble's corner share one centre when the item's radius is the
  * bubble's radius minus this inset. That is the concentric rule:
- * inner radius + gap = outer radius. 36dp − 4dp = 32dp.
+ * inner radius + gap = outer radius. 28dp − 4dp = 24dp.
  */
 private val LsexMenuItemInset = 4.dp
 

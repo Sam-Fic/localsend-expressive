@@ -1845,7 +1845,7 @@ internal fun HomeScreen(
         // (v0.10.0): ONE segmented Minus-style group directly on the
         // page background — header is the group's first tile, the
         // expand chevron rides in the vertical pill, rows are the
-        // remaining tiles with 3dp seams. (Earlier sin: the whole
+        // remaining tiles with 2dp seams. (Earlier sin: the whole
         // group nested inside an extra card, which flattened it.)
         item {
             // No `animateContentSize` here: the rows live inside
@@ -3730,7 +3730,7 @@ private fun StagedEditDialog(
  * Where a device card sits in the Nearby-devices list. STANDALONE is a
  * one-device list and keeps the selected-state pill morph; the Group*
  * positions are segments of the JOINED multi-device group (Ernest,
- * 2026-11-19: same 3dp-seam grouping as the Settings lists), where the
+ * 2026-11-19: same 2dp-seam grouping as the Settings lists), where the
  * selection is a color change only — a 50dp pill mid-group would tear
  * the joined silhouette apart.
  */
@@ -3809,17 +3809,14 @@ private fun DeviceCard(
         ) {
             Column {
         Row(
-            // LEFT padding is 0 on purpose. The concentric rule the
-            // Settings rows use (MinusLeadingChipInset = corner −
-            // diameter/2) would ask for 36 − 56/2 = 8dp here, which puts
-            // a 56dp avatar's edge a hair from the card's edge — too
-            // cramped for an avatar this big. So this card deliberately
-            // breaks concentricity and keeps the avatar flush (inset 0);
-            // it read correctly at 28dp (28 − 28 = 0) and we kept that
-            // breathing room when the corners unified to 36dp
-            // (2026-11-21) rather than shove the avatar inward. Only the
-            // right inset is kept, to breathe next to the trailing
-            // action icons.
+            // LEFT padding is 0 on purpose: the avatar is 56dp, so its
+            // circle's center lands exactly at LsexCornerSegment (28dp)
+            // from the row's edge — the center of the card's large corner
+            // arc. That is the SAME concentric rule the Settings rows use
+            // (MinusLeadingChipInset: 28 − 40/2 = 8dp inset for a 40dp
+            // chip), generalized to this bigger avatar: inset = corner −
+            // diameter/2 = 28 − 56/2 = 0. Only the right inset is kept,
+            // to breathe next to the trailing action icons.
             Modifier.padding(
                 start = 0.dp,
                 end = 12.dp,
@@ -3917,12 +3914,15 @@ private fun DeviceCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        // The bar's ends follow the row's own bottom curve,
-                        // inset = the card's corner radius. (Both tiers round
-                        // at the same 36dp now, so this is one number — the
-                        // selected-state radius drift was retired on
-                        // 2026-11-21 when the corners were unified.)
-                        horizontal = LsexCornerCard,
+                        // The bar's ends follow the row's own bottom curve:
+                        // the standalone card's animated 28→36dp, a group
+                        // row's outer 28dp — its seam corners (4dp) are too
+                        // small to line a floating bar up with.
+                        horizontal = if (position == DeviceGroupPosition.Standalone) {
+                            lerp(LsexCornerSegment, LsexCornerCard, selectedProgress)
+                        } else {
+                            MinusGroupOuterCorner
+                        },
                     ),
                 color = scheme.primary,
                 trackColor = scheme.surfaceContainerHighest,
@@ -4048,8 +4048,8 @@ private fun SectionTitle(text: String) {
 // ── Settings: Minus-faithful segmented lists ──────────────────────────────
 //
 // Copied from Minus's settings (Ernest's main MD3E reference): a group is
-// a column of individual surfaceContainer tiles separated by 3dp gaps,
-// position corners 28dp outer / 4dp inner, group headers in the
+// a column of individual surfaceContainer tiles separated by 2dp gaps,
+// position corners 36dp outer / 4dp inner, group headers in the
 // emphasized label style in primary, a 40dp icon circle per row
 // (surfaceContainerHighest + primary glyph; active swaps to
 // onSecondaryContainer + secondaryContainer), whole-row switch targets
@@ -4069,7 +4069,7 @@ private fun MinusGroupHeader(text: String) {
 }
 
 /**
- * One settings group: optional header + tiles spaced 3dp. Each row
+ * One settings group: optional header + tiles spaced 2dp. Each row
  * receives its index, the row count, and its position shape.
  */
 @Composable
@@ -4119,14 +4119,6 @@ private fun MinusLeadingIcon(icon: ImageVector, active: Boolean) {
 }
 
 /**
- * The seam between two rows of a Minus group.
- *
- * The upstream `minusGroupItems` spaced its rows 3dp apart; the
- * official segmented list's own gap token (`ListItemDefaults.
- * SegmentedGap`) is 2dp. The upstream value is kept — the groups
- * should still look the way the author drew them.
- */
-/**
  * The gap after the last row of a group.
  *
  * The upstream `minusGroupItems` rode the Settings list's 22dp group
@@ -4138,13 +4130,12 @@ private val MinusGroupGap = 22.dp
 /**
  * The corner of a group's outer edge (first row's top, last row's bottom).
  *
- * [LsexCornerSegment] — the app's big corner, which since 2026-11-21 is the
- * same 36dp as the standalone cards (it was 28dp, M3 Expressive's
- * `ListTokens.ContainerShape = CornerLarge` → `shapes.large`). This is
- * deliberately large: the whole design language is "soft, round, big
+ * [LsexCornerSegment] — the app's list tier, and the same corner Material 3
+ * Expressive gives a segmented list's group ends
+ * (`ListTokens.ContainerShape = CornerLarge` → `shapes.large` = 28dp). This
+ * is deliberately large: the whole design language is "soft, round, big
  * radius", and shrinking the group ends to 20dp left the lists looking like
- * a different app than the 36dp cards sitting next to them — which is
- * exactly why the two tiers were merged into one.
+ * a different app than the 36dp cards sitting next to them.
  */
 private val MinusGroupOuterCorner = LsexCornerSegment
 
@@ -4191,13 +4182,10 @@ private fun DeviceInfoChip(
  *
  * The cap arc (radius [LsexCornerSegment]) is centered `LsexCornerSegment`
  * in from the row's edge, so the 40dp chip centers on the same point:
- * 36 − 20 = 16dp of row background stays as a ring around the chip
- * (Ernest, 2026-11-19 — single-line rows measure 2× the corner, and
+ * 28 − 20 = 8dp of row background stays as a ring around the chip
+ * (Ernest, 2026-11-19 — single-line rows measure 2× the corner, 56dp, and
  * the chip sits on the cap arc's center). A multi-line row is taller than
  * the cap, so there its chip only keeps this X and centers vertically.
- * The number moved 8 → 16dp when the corners were unified to 36dp
- * (2026-11-21), so the circular chips now sit a touch further in — still
- * concentric, just a wider ring.
  */
 private val MinusLeadingChipInset = LsexCornerSegment - MinusLeadingChipDiameter / 2
 
@@ -4208,9 +4196,7 @@ private val MinusLeadingChipInset = LsexCornerSegment - MinusLeadingChipDiameter
  * [LsexCornerSegment] and the leading slot now sits at
  * [MinusLeadingChipInset] from the edge (the same inset that puts the
  * circular chips concentric), so the thumbnail that lines up with them
- * rounds by `36 − 16 = 20`. (It was `28 − 8 = 20` before the corners were
- * unified, so the thumbnail's radius happens to be unchanged.) Written as
- * the formula rather than the number
+ * rounds by `28 − 8 = 20`. Written as the formula rather than the number
  * so it follows if either side moves — the row's vertical padding is 0dp
  * (the height comes from the container token), so only the horizontal
  * inset can be the reference: there is no radius that is concentric with
@@ -4266,8 +4252,9 @@ private fun minusPanelOptionShape(
  * be ONE lazy item, so a whole group — up to ~15 rows — composed in
  * a single frame when it scrolled in. Here every row is its own
  * lazy item and composes individually. The spacing reproduces
- * MinusGroup's exactly: the header keeps its own 10dp below it,
- * rows sit 3dp apart, and the list's 22dp group gap rides as the
+* MinusGroup's exactly: the header keeps its own 10dp below it,
+* rows sit 2dp apart (ListItemDefaults.SegmentedGap), and the list's
+* 22dp group gap rides as the
  * last row's bottom padding (the Settings list is spacedBy(0)).
  */
 private fun LazyListScope.minusGroupItems(
@@ -4340,8 +4327,8 @@ private fun MinusSwitchRow(
         modifier = Modifier.fillMaxWidth(),
         shapesOverride = ListItemDefaults.shapes(
             shape = resting,
-            // Selected: the corners round out to the app's big corner
-            // (36dp), the way the tile used to morph by hand.
+            // Selected: the corners round out to 28dp, the way the
+            // tile used to morph by hand.
             selectedShape = RoundedCornerShape(LsexCornerSegment),
             pressedShape = RoundedCornerShape(LsexCornerSegment),
             focusedShape = resting,
@@ -4684,8 +4671,9 @@ internal fun LsexListTile(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun minusRowShapes(resting: RoundedCornerShape): ListItemShapes {
-    // The rows sit at 20dp (group ends) or 4dp (group middles); the
-    // pressed corner is one step rounder in every case.
+    // The rows sit at 36dp (group ends) or 4dp (group middles); the
+    // pressed corner rounds OUT to the full 36dp, so group middles
+    // morph up while group ends (already 36dp) stay put.
     val pressed = RoundedCornerShape(LsexCornerSegment)
     return ListItemDefaults.shapes(
         shape = resting,
@@ -4864,8 +4852,8 @@ private fun MinusExpandableRow(
  *
  * The options are segments of the same group, not a nested card — the
  * expanded block therefore ends exactly where the group ends, with the
- * group's own 20dp corner, and the seams between options stay at the
- * group's 3dp.
+* group's own 36dp corner, and the seams between options stay at the
+* group's 2dp.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -7139,7 +7127,7 @@ private fun InfoChip(text: String) {
         )
     }
 }
-/** Position corners for a segmented list (Minus anatomy): 28dp outer, 4dp inner. */
+/** Position corners for a segmented list (Minus anatomy): 36dp outer, 4dp inner. */
 private fun historyTileShape(index: Int, count: Int): RoundedCornerShape =
     minusGroupShape(index = index, count = count)
 
@@ -8287,7 +8275,7 @@ internal fun ShareScreen(
                 start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp,
             ),
             // spacedBy(0) like the Settings list: every item carries its
-            // own bottom padding, so the device group's 3dp seams and the
+            // own bottom padding, so the device group's 2dp seams and the
             // 16dp section gaps can coexist (a uniform list spacing
             // cannot do both).
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -8439,7 +8427,7 @@ internal fun ShareScreen(
         }
         val deviceCount = orderedDevices.size
         // The device rows form ONE JOINED GROUP (Ernest, 2026-11-19):
-        // 3dp seams between the cards, seam corners inside, 28dp group
+        // 2dp seams between the cards, seam corners inside, 36dp group
         // ends — the same grouping the Settings lists use. Every row
         // carries its own bottom padding because this list is
         // spacedBy(0), exactly like the Settings list (minusGroupItems).
@@ -8644,7 +8632,7 @@ internal fun ShareScreen(
 
         // ── Selection of files ──
         // Same list pattern as History: one segmented group on the
-        // background, header tile first, pill chevron, 3dp seams.
+        // background, header tile first, pill chevron, 2dp seams.
         if (staged.isNotEmpty()) {
             item {
                 // Same reason as the History group: the height animation

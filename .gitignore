@@ -13,3 +13,4 @@ captures/
 .workbuddy/
 *.log
 exports/
+.kotlin/

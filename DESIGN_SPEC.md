@@ -82,8 +82,10 @@ LSEx 的列表不是一张卡包一堆行，而是**一组贴在页面背景上�
 |---|---|---|
 | `MinusGroupOuterCorner` | 28dp | 组首/组尾的外角 |
 | `MinusGroupInnerCorner` | 4dp（`LsexCornerSeam`） | 组内相接处的角 |
-| `MinusGroupRowGap` | **3dp** | 同组相邻两行的缝（覆盖上游 `SegmentedGap` 的 2dp） |
+| `ListItemDefaults.SegmentedGap` | **2dp** | 同组相邻两行的缝（直接采用 M3 Expressive 官方行缝 token） |
 | `MinusGroupGap` | 22dp | 组与组之间的间距 |
+
+> **行缝为何用官方 2dp：** 历史上这里曾用一个私有 `MinusGroupRowGap = 3dp`（原上游 `minusGroupItems` 作者当年画的样子）。它不是接缝圆角（那是 4dp `LsexCornerSeam`），只是个行距，没有几何或同心的必然性。现在统一到官方 `ListItemDefaults.SegmentedGap`（2dp），少一个自定义数字、与平台默认对齐。
 
 形状由 `minusSegmentShape(first, last)` / `historyTileShape(index, count)` 按位置给：
 
@@ -96,7 +98,7 @@ GroupLast              → 上角 4dp，下角 28dp
 
 ### 2.2 组的实现模式
 
-- **LazyColumn 用 `verticalArrangement = Arrangement.spacedBy(0.dp)`**，间距由每个 item 自带的 `padding(bottom = ...)` 给（末尾 16dp，中间 `MinusGroupRowGap` 3dp）。这是设置页 `minusGroupItems` 的模式，Share/设备列表沿用。
+- **LazyColumn 用 `verticalArrangement = Arrangement.spacedBy(0.dp)`**，间距由每个 item 自带的 `padding(bottom = ...)` 给（末尾 16dp，中间 `ListItemDefaults.SegmentedGap` 2dp）。这是设置页 `minusGroupItems` 的模式，Share/设备列表沿用。
 - 列表行统一用 `LsexSegmentedItem`（包了 M3 Expressive 的 `SegmentedListItem`）。它根据 `leading` slot 是否为 null 自动切换 content padding（有前导 → 同心 chip inset；无 → 标准 16dp）。
 
 ### 2.3 前导图标：骑在圆 chip 上

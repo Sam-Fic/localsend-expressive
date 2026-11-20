@@ -4439,6 +4439,31 @@ private val MinusRowContentPadding = PaddingValues(
 )
 
 /**
+ * The minimum height of a single-line list row, expressed as 2× the app's
+ * list corner radius.
+ *
+ * The library's own list item ships a fixed one-line container height
+ * (`ListTokens.ItemOneLineContainerHeight` = 56dp) that is a hardcoded
+ * constant — it has no relationship to the corner radius and would not
+ * move if [LsexCornerSegment] changed. Pinning the row to
+ * `2 × LsexCornerSegment` makes the concentric relationship EXPLICIT:
+ * a row's height equals its corner arc's diameter, so the leading cap
+ * arc (radius [LsexCornerSegment], centered `LsexCornerSegment` in from
+ * the edge) spans the full row height and a vertically-centered leading
+ * chip lands exactly on that arc's center (see
+ * [MinusLeadingChipInset]). At the current 28dp corner this resolves to
+ * the same 56dp the library happens to ship, but now the two are bound —
+ * change the corner and the row follows.
+ *
+ * This is a MINIMUM (`heightIn`), not a fixed height: a row with a
+ * subtitle or a wrapped headline grows past it naturally, exactly as the
+ * library's two-/three-line rows do. It only overrides the library's
+ * default one-line floor, which `InteractiveListItem` applies only when
+ * the caller sets no height (`constraints.minHeight == 0`).
+ */
+private val LsexRowMinHeight = LsexCornerSegment * 2
+
+/**
  * The list item's content padding. Zero vertical: the row heights come
  * from the library's container tokens exactly (one line 56dp = 2× the
  * corner, two lines 72dp, three 88dp) — the default 10dp top/bottom here
@@ -4592,6 +4617,16 @@ internal fun LsexSegmentedItem(
         } else {
             LsexRowContentPaddingWithLeading
         }
+    // Pin the row's MINIMUM height to 2× the list corner radius (see
+    // [LsexRowMinHeight]) so the concentric geometry — leading cap arc
+    // spanning the full row height, chip landing on the arc's center — is
+    // bound to the corner token rather than left to the library's
+    // hardcoded one-line constant. `heightIn` sets constraints.minHeight
+    // ≠ 0, which is exactly what makes InteractiveListItem override its
+    // own default one-line floor. Rows with a subtitle/wrapped headline
+    // still grow past it. Applied after `modifier` so a caller can still
+    // tighten (never loosen) the height.
+    val rowModifier = modifier.heightIn(min = LsexRowMinHeight)
     if (onClick == null) {
         // Non-interactive overload: same Surface/measure/shape machinery
         // as the clickable rows, `onClick = null` so no ripple or press
@@ -4599,7 +4634,7 @@ internal fun LsexSegmentedItem(
         // neighbours instead of drifting as a hand-padded tile.
         SegmentedListItem(
             shapes = shapes,
-            modifier = modifier,
+            modifier = rowModifier,
             verticalAlignment = alignment,
             colors = colors,
             contentPadding = padding,
@@ -4612,7 +4647,7 @@ internal fun LsexSegmentedItem(
         SegmentedListItem(
             selected = selected,
             onClick = onClick,
-            modifier = modifier,
+            modifier = rowModifier,
             shapes = shapes,
             colors = colors,
             verticalAlignment = alignment,

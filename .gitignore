@@ -12,3 +12,4 @@ captures/
 *.aab
 .workbuddy/
 *.log
+exports/

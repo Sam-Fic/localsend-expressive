@@ -4440,28 +4440,32 @@ private val MinusRowContentPadding = PaddingValues(
 
 /**
  * The minimum height of a single-line list row, expressed as 2× the app's
- * list corner radius.
+ * big corner radius [LsexCornerCard] (36dp → 72dp).
  *
  * The library's own list item ships a fixed one-line container height
  * (`ListTokens.ItemOneLineContainerHeight` = 56dp) that is a hardcoded
- * constant — it has no relationship to the corner radius and would not
- * move if [LsexCornerSegment] changed. Pinning the row to
- * `2 × LsexCornerSegment` makes the concentric relationship EXPLICIT:
- * a row's height equals its corner arc's diameter, so the leading cap
- * arc (radius [LsexCornerSegment], centered `LsexCornerSegment` in from
- * the edge) spans the full row height and a vertically-centered leading
- * chip lands exactly on that arc's center (see
- * [MinusLeadingChipInset]). At the current 28dp corner this resolves to
- * the same 56dp the library happens to ship, but now the two are bound —
- * change the corner and the row follows.
+ * constant — it has no relationship to any corner radius and would not
+ * move if the corner tokens changed. Pinning the row to `2 ×
+ * LsexCornerCard` ties the row's floor to the design's big-corner scale
+ * (2026-11-21, user decision): the big radius is the app's primary
+ * roundness, and a single-line row measuring its diameter keeps the rows
+ * reading as generously round as the cards beside them.
  *
  * This is a MINIMUM (`heightIn`), not a fixed height: a row with a
  * subtitle or a wrapped headline grows past it naturally, exactly as the
  * library's two-/three-line rows do. It only overrides the library's
  * default one-line floor, which `InteractiveListItem` applies only when
  * the caller sets no height (`constraints.minHeight == 0`).
+ *
+ * Note the row's corner SHAPE still follows the group geometry
+ * ([LsexCornerSegment] = 28dp via [lsexSegmentedShapes]) — this token
+ * governs only the HEIGHT floor, which the user bound to the bigger card
+ * radius rather than the row's own corner. The leading cap arc / chip
+ * concentricity (see [MinusLeadingChipInset]) is an X-position rule and
+ * is unaffected: the chip still centers on the row's 28dp corner arc
+ * horizontally while the (taller) row centers it vertically.
  */
-private val LsexRowMinHeight = LsexCornerSegment * 2
+private val LsexRowMinHeight = LsexCornerCard * 2
 
 /**
  * The list item's content padding. Zero vertical: the row heights come

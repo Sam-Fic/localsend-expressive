@@ -236,6 +236,7 @@ import dev.kurokawa.localsend.expressive.theme.DarkScheme
 import dev.kurokawa.localsend.expressive.theme.LsexCornerCard
 import dev.kurokawa.localsend.expressive.theme.LsexCornerSegment
 import dev.kurokawa.localsend.expressive.theme.LsexCornerSeam
+import dev.kurokawa.localsend.expressive.theme.LsexSelectedPillCorner
 import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
 import dev.kurokawa.localsend.expressive.theme.wordmarkFamily
 import dev.kurokawa.localsend.expressive.theme.wordmarkItalicFamily
@@ -1225,10 +1226,10 @@ private fun LsexNavToolbarItem(
     val f = fraction.coerceIn(0f, 1f)
     Box(
         Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(LsexSelectedPillCorner))
             .background(
                 scheme.secondaryContainer.copy(alpha = f),
-                RoundedCornerShape(50),
+                RoundedCornerShape(LsexSelectedPillCorner),
             )
             .clickable(onClick = onClick),
     ) {
@@ -1528,62 +1529,54 @@ internal fun HomeScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        // Concentric with the card's 36dp top-left corner arc:
-                        // the arc's center sits at (36, 36) from the card edge.
-                        // The avatar is 52dp (radius 26), so shifting it
-                        // left/up 8dp moves its center from (18+26, 18+26)=(44,44)
-                        // to (36, 36) — exactly on the corner arc's center.
-                        modifier = Modifier.offset(x = (-8).dp, y = (-8).dp),
+                // The card holds ONLY the avatar + device name.
+                Row(
+                    // Concentric with the card's 36dp top-left corner arc:
+                    // the arc's center sits at (36, 36) from the card edge.
+                    // The avatar is 52dp (radius 26), so shifting it
+                    // left/up 8dp moves its center from (18+26, 18+26)=(44,44)
+                    // to (36, 36) — exactly on the corner arc's center.
+                    modifier = Modifier
+                        .padding(18.dp)
+                        .offset(x = (-8).dp, y = (-8).dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(52.dp),
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(52.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    avatarIcon(settings.avatar)
-                                        ?: deviceIcon(local.deviceType),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(26.dp),
-                                )
-                            }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                avatarIcon(settings.avatar)
+                                    ?: deviceIcon(local.deviceType),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(26.dp),
+                            )
                         }
-                        Spacer(Modifier.width(14.dp))
-                        Text(
-                            settings.alias.ifEmpty { local.alias },
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
-                    // Ernest (2026-11-13): the chips read (IP) (Port)
-                    // (Protocol) — the current IP replaces the HTTPS
-                    // chip in this view.
-                    // Concentric with the card's 36dp bottom-left corner arc:
-                    // the leading chip is a 24dp pill (radius 12), so its
-                    // left arc center must sit at (36, 36) from the card
-                    // corner to share the card arc's center. The column's
-                    // 18dp padding puts the row's origin at (18, ...); the
-                    // chips' natural bottom-left lands the leading arc center
-                    // at (10+12, bottom-inset+12) = (22, ...) — 14dp short
-                    // horizontally and 6dp low vertically. Shift right 14dp
-                    // + up 6dp so the leading chip's arc center lands on
-                    // (36, 36), concentric with the card's bottom-left arc
-                    // (the same rule the avatar above follows).
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.offset(x = 14.dp, y = (-6).dp),
-                    ) {
-                        InfoChip(localIp ?: "No IP")
-                        InfoChip("Port ${local.port}")
-                        InfoChip("Protocol 2.2")
-                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        settings.alias.ifEmpty { local.alias },
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
+            }
+        }
+        item {
+            // Ernest (2026-11-13): the chips read (IP) (Port) (Protocol) —
+            // the current IP replaces the HTTPS chip in this view. They live
+            // OUTSIDE the card, on their own row beneath it (2026-11-21).
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 10.dp),
+            ) {
+                InfoChip(localIp ?: "No IP")
+                InfoChip("Port ${local.port}")
+                InfoChip("Protocol 2.2")
             }
         }
 
@@ -3616,7 +3609,7 @@ private fun StagedItemCard(
                         },
                     )
                     .onSizeChanged { revealWidthPx = it.width.toFloat() },
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
             if (item !is StagedItem.FolderItem) {
@@ -3873,7 +3866,7 @@ private fun DeviceCard(
         // the selection be a COLOR change only (the way the Settings
         // rows do it).
         DeviceGroupPosition.Standalone ->
-            RoundedCornerShape(lerp(LsexCornerSegment, 50.dp, selectedProgress))
+            RoundedCornerShape(lerp(LsexCornerSegment, LsexSelectedPillCorner, selectedProgress))
         DeviceGroupPosition.GroupFirst -> minusSegmentShape(first = true, last = false)
         DeviceGroupPosition.GroupMiddle -> minusSegmentShape(first = false, last = false)
         DeviceGroupPosition.GroupLast -> minusSegmentShape(first = false, last = true)
@@ -3961,9 +3954,8 @@ private fun DeviceCard(
                 )
             }
         }
-        // The model / IP / port chips live on their own line under the
-        // header row, aligned with the name column (avatar + gap in) so
-        // they read as metadata, not as part of the tappable header.
+        // The model / IP / port chips on their own line under the header,
+        // aligned with the name column (avatar + gap in).
         Row(
             Modifier
                 .fillMaxWidth()
@@ -4012,7 +4004,7 @@ private fun DeviceCard(
                         // row's outer 28dp — its seam corners (4dp) are too
                         // small to line a floating bar up with.
                         horizontal = if (position == DeviceGroupPosition.Standalone) {
-                            lerp(LsexCornerSegment, 36.dp, selectedProgress)
+                            lerp(LsexCornerSegment, LsexCornerCard, selectedProgress)
                         } else {
                             MinusGroupOuterCorner
                         },
@@ -4172,7 +4164,7 @@ private fun MinusGroup(
 ) {
     Column {
         if (title != null) MinusGroupHeader(title)
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             rows.forEachIndexed { index, row ->
                 row(index, rows.size, historyTileShape(index, rows.size))
             }
@@ -4219,8 +4211,6 @@ private fun MinusLeadingIcon(icon: ImageVector, active: Boolean) {
  * SegmentedGap`) is 2dp. The upstream value is kept — the groups
  * should still look the way the author drew them.
  */
-private val MinusGroupRowGap = 3.dp
-
 /**
  * The gap after the last row of a group.
  *
@@ -4373,7 +4363,7 @@ private fun LazyListScope.minusGroupItems(
     ) { index, row ->
         Box(
             Modifier.padding(
-                bottom = if (index == rows.lastIndex) MinusGroupGap else MinusGroupRowGap,
+                bottom = if (index == rows.lastIndex) MinusGroupGap else ListItemDefaults.SegmentedGap,
             ),
         ) {
             row(index, rows.size, historyTileShape(index, rows.size))
@@ -4880,8 +4870,8 @@ private fun MinusSelectableRow(
  *    picks up the group's bottom corner when the header was the last
  *    row ([groupEnd] is true in the panel lambda).
  *
- * The gap above the panel is [MinusGroupRowGap] — the same 3dp seam
- * every other pair of rows in the group uses, so opening a picker does
+ * The gap above the panel is [ListItemDefaults.SegmentedGap] — the same 2dp
+ * seam every other pair of rows in the group uses, so opening a picker does
  * not change the rhythm of the list.
  *
  * @param header receives the shape the row must be drawn with.
@@ -4906,7 +4896,7 @@ private fun MinusExpandableRow(
             },
         )
         LsexExpandableSection(expanded = expanded) {
-            Column(Modifier.padding(top = MinusGroupRowGap)) {
+            Column(Modifier.padding(top = ListItemDefaults.SegmentedGap)) {
                 panel(index == count - 1)
             }
         }
@@ -4950,7 +4940,7 @@ private fun MinusPickerRow(
             )
         },
     ) { groupEnd ->
-        Column(verticalArrangement = Arrangement.spacedBy(MinusGroupRowGap)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             options.forEachIndexed { optionIndex, (optionValue, label) ->
                 MinusSelectableRow(
                     shape = minusPanelOptionShape(
@@ -5230,7 +5220,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(20.dp))
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 // The 16dp page padding already sits between the list and
                 // the screen edge, so only the remainder is needed here.
                 contentPadding = PaddingValues(
@@ -6785,7 +6775,7 @@ internal fun SettingsScreen(
                         // item, so the gap rides on the section itself.
                         modifier = Modifier.padding(bottom = MinusGroupGap),
                         verticalArrangement =
-                            Arrangement.spacedBy(MinusGroupRowGap),
+                            Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                     ) {
                         // The header is an official segmented list item, so
                         // pressing it morphs the corners instead of only
@@ -6828,7 +6818,7 @@ internal fun SettingsScreen(
                             Column(
                                 verticalArrangement =
                                     Arrangement.spacedBy(
-                                        MinusGroupRowGap,
+                                        ListItemDefaults.SegmentedGap,
                                     ),
                             ) {
                                 settings.favoriteDevices.forEachIndexed { rowIndex, fav ->
@@ -7172,43 +7162,23 @@ private fun SwipeActionButton(
     description: String,
     onClick: () -> Unit,
 ) {
-    // UDYAT's list fix, ported (Ernest, 2026-11-14): the swipe buttons
-    // are 48dp-wide stadiums as tall as the list item itself — the
-    // height arrives through fillMaxHeight() against the reveal row's
-    // EXPLICIT measured height (inside a LazyColumn the constraint is
-    // unbounded, so an unmeasured fillMaxHeight collapses to the
-    // content, ~29dp). The resting corner is the row's own 28dp so the
-    // button reads as part of the tile it hides behind; press/hover
-    // rounds it out to a full stadium, the same near-pill a selected
-    // DeviceCard takes.
-    //
-    // This one row cannot use the official IconButton: the library's
-    // IconButtonImpl pins its own size (`size(smallContainerSize())`)
-    // and would squash the stadium into a fixed 40dp square, so the
-    // swipe action has to keep a Surface. What is NOT hand-rolled is
-    // the timing: the corner travel runs on the official motion
-    // scheme's spatial spring instead of a locally chosen one.
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
-    val corner by animateDpAsState(
-        targetValue = if (pressed || hovered) 50.dp else LsexCornerSegment,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "swipeButtonShape",
-    )
+    // Circular swipe action, sized to match the row's leading icon chip
+    // (a 40dp circle with a 20dp glyph). The reveal row is centered
+    // vertically, so a fixed-size circle no longer needs the explicit
+    // measured row height that fillMaxHeight() required. Still a Surface
+    // rather than the official IconButton, which pins its own size.
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(corner),
+        shape = CircleShape,
         color = container,
-        interactionSource = interaction,
-        modifier = Modifier.width(48.dp).fillMaxHeight(),
+        modifier = Modifier.size(40.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 icon,
                 contentDescription = description,
                 tint = content,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -8543,7 +8513,7 @@ internal fun ShareScreen(
                 modifier = Modifier
                     .animateItem(placementSpec = bouncyOffsetSpring())
                     .padding(
-                        bottom = if (index == deviceCount - 1) 16.dp else MinusGroupRowGap,
+                        bottom = if (index == deviceCount - 1) 16.dp else ListItemDefaults.SegmentedGap,
                     ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

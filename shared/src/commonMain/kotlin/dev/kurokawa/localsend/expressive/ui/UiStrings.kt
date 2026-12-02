@@ -65,7 +65,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val connected: String get() = v("connected", "Connected")
     val connection: String get() = v("connection", "Connection")
     val copy: String get() = v("copy", "Copy")
-    val copyAddress: String get() = v("copyAddress", "Copy address")
     val copyDownloadLink: String get() = v("copyDownloadLink", "Copy download link")
     val copyText: String get() = v("copyText", "Copy text")
     val createChecksums: String get() = v("createChecksums", "Create checksums")
@@ -84,7 +83,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val discard: String get() = v("discard", "Discard")
     val discoveryTimeout: String get() = v("discoveryTimeout", "Discovery timeout (seconds)")
     val dismiss: String get() = v("dismiss", "Dismiss")
-    val donate: String get() = v("donate", "Donate")
     val done: String get() = v("done", "Done")
     val downloadApi: String get() = v("downloadApi", "Download API")
     val editText: String get() = v("editText", "Edit text")
@@ -111,7 +109,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val language: String get() = v("language", "Language")
     val linkSharing: String get() = v("linkSharing", "Link sharing")
     val shareAppSubtitle: String get() = v("shareAppSubtitle", "Link, Bluetooth or the releases page")
-    val litecoin: String get() = v("litecoin", "Litecoin (LTC)")
     val loading: String get() = v("loading", "Loading…")
     val materialYou: String get() = v("materialYou", "Material You")
     val mediaAccessNeeded: String get() = v("mediaAccessNeeded", "Media access needed")
@@ -213,7 +210,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val stopWifiDirect: String get() = v("stopWifiDirect", "Stop Wi-Fi Direct")
     val stopHotspot: String get() = v("stopHotspot", "Stop hotspot")
     val storage: String get() = v("storage", "Storage")
-    val supportProject: String get() = v("supportProject", "Support the project")
     val textStagedNote: String get() = v("textStagedNote", "Text is staged like a file — pick the devices above, then send to all of them.")
     val deviceAppearsNote: String get() = v("deviceAppearsNote", "The device appears in the list once it answers.")
     val folderNoFiles: String get() = v("folderNoFiles", "This folder has no files to send.")
@@ -346,7 +342,6 @@ internal val EsStrings = UiStrings(mapOf(
     "connected" to "Conectado",
     "connection" to "Conexión",
     "copy" to "Copiar",
-    "copyAddress" to "Copiar dirección",
     "copyDownloadLink" to "Copiar enlace de descarga",
     "copyText" to "Copiar texto",
     "createChecksums" to "Crear sumas de verificación",
@@ -365,7 +360,6 @@ internal val EsStrings = UiStrings(mapOf(
     "discard" to "Descartar",
     "discoveryTimeout" to "Tiempo de descubrimiento (segundos)",
     "dismiss" to "Descartar",
-    "donate" to "Donar",
     "done" to "Listo",
     "downloadApi" to "API de descarga",
     "editText" to "Editar texto",
@@ -392,7 +386,6 @@ internal val EsStrings = UiStrings(mapOf(
     "language" to "Idioma",
     "linkSharing" to "Compartir por enlace",
     "shareAppSubtitle" to "Enlace, Bluetooth o la página de versiones",
-    "litecoin" to "Litecoin (LTC)",
     "loading" to "Cargando…",
     "materialYou" to "Material You",
     "mediaAccessNeeded" to "Se necesita acceso a los medios",
@@ -494,7 +487,6 @@ internal val EsStrings = UiStrings(mapOf(
     "stopWifiDirect" to "Detener Wi-Fi Direct",
     "stopHotspot" to "Detener punto de acceso",
     "storage" to "Almacenamiento",
-    "supportProject" to "Apoya el proyecto",
     "textStagedNote" to "El texto se prepara como un archivo — elige los dispositivos arriba y envíalo a todos.",
     "deviceAppearsNote" to "El dispositivo aparece en la lista cuando responde.",
     "folderNoFiles" to "Esta carpeta no tiene archivos para enviar.",
@@ -652,7 +644,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "chunkedTransfers" to "分块传输", "clear" to "清除", "close" to "关闭",
         "colorScheme" to "配色方案", "comingInFutureUpdate" to "将在后续更新中推出",
         "connectLabel" to "连接", "connected" to "已连接", "connection" to "连接",
-        "copy" to "复制", "copyAddress" to "复制地址", "copyDownloadLink" to "复制下载链接",
+        "copy" to "复制", "copyDownloadLink" to "复制下载链接",
         "copyText" to "复制文本", "createChecksums" to "创建校验和", "decline" to "拒绝",
         "desktop" to "桌面", "destinationFolder" to "目标文件夹", "destinationFolderPath" to "目标文件夹路径",
         "details" to "详细信息", "deviceInfo" to "设备信息", "deviceModel" to "设备型号",
@@ -660,7 +652,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "deviceNameAlias" to "设备名称（别名）", "deviceType" to "设备类型",
         "devicesFindEachOther" to "同一网络中的设备会自动互相发现。",
         "discard" to "放弃", "discoveryTimeout" to "发现超时（秒）", "dismiss" to "关闭",
-        "donate" to "捐赠", "done" to "完成", "downloadApi" to "下载接口（API）",
+        "done" to "完成", "downloadApi" to "下载接口（API）",
         "editText" to "编辑文本", "encryptionHttps" to "加密（HTTPS）",
         "everyVersionWithNotes" to "所有版本，附更新说明", "failed" to "失败",
         "favorite" to "收藏", "favoriteDevices" to "收藏的设备", "favorites" to "收藏",
@@ -671,7 +663,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "hotspotSettings" to "热点设置", "ipAddressHint" to "IP 地址（可选 IP:端口）",
         "inFileBrowser" to "在文件管理器中", "installPackage" to "安装此安装包",
         "language" to "语言", "linkSharing" to "链接共享",
-        "shareAppSubtitle" to "链接、蓝牙或发布页面", "litecoin" to "莱特币（LTC）",
+        "shareAppSubtitle" to "链接、蓝牙或发布页面",
         "loading" to "加载中…", "materialYou" to "Material You", "mediaAccessNeeded" to "需要媒体访问权限",
         "message" to "消息", "minimizeToTray" to "最小化到托盘", "moreSendOptions" to "更多发送选项",
         "nearbyNetworks" to "附近的网络", "network" to "网络", "noFilesSharedYet" to "尚未共享任何文件。",
@@ -715,7 +707,6 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "startWifiDirect" to "开启 Wi-Fi 直连", "startHotspot" to "开启热点",
         "startupPage" to "启动页面", "startupPageNote" to "应用启动时打开的标签页",
         "stopWifiDirect" to "关闭 Wi-Fi 直连", "stopHotspot" to "关闭热点", "storage" to "存储",
-        "supportProject" to "支持本项目",
         "textStagedNote" to "文本会像文件一样暂存——选择上方的设备，然后发送给它们。",
         "deviceAppearsNote" to "设备响应后会出现在列表中。",
         "folderNoFiles" to "此文件夹没有可发送的文件。", "folderEmpty" to "此文件夹为空。",
@@ -787,14 +778,14 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "clearWebShareTitle" to "停止共享這些檔案？", "close" to "關閉", "colorScheme" to "配色方案",
         "comingInFutureUpdate" to "將在後續更新中推出", "connect" to "連接", "connectLabel" to "連接",
         "connected" to "已連接", "connection" to "連接", "copied" to "已複製",
-        "copy" to "複製", "copyAddress" to "複製地址", "copyDownloadLink" to "複製下載連結",
+        "copy" to "複製", "copyDownloadLink" to "複製下載連結",
         "copyText" to "複製文本", "createChecksums" to "創建校驗和", "createChecksumsNote" to "為每個傳送的檔案生成 SHA-256（大檔案較慢）",
         "decline" to "拒絕", "desktop" to "桌面", "destinationFolder" to "目標資料夾",
         "destinationFolderPath" to "目標資料夾路徑", "details" to "詳細資訊", "deviceAppearsNote" to "裝置響應後會出現在列表中。",
         "deviceInfo" to "裝置資訊", "deviceModel" to "裝置型號", "deviceModelHint" to "裝置型號（留空 = 自動）",
         "deviceName" to "裝置名稱", "deviceNameAlias" to "裝置名稱（別名）", "deviceType" to "裝置類型",
         "devicesFindEachOther" to "同一網絡中的裝置會自動互相發現。", "discard" to "放棄", "discoveryTimeout" to "發現超時（秒）",
-        "dismiss" to "關閉", "donate" to "捐贈", "done" to "完成",
+        "dismiss" to "關閉", "done" to "完成",
         "doneCount" to "已完成 · %s", "downloadApi" to "下載接口（API）", "editText" to "編輯文本",
         "encryptionHttps" to "加密（HTTPS）", "etaLabel" to "預計 %s", "everyVersionWithNotes" to "所有版本，附更新說明",
         "failed" to "失敗", "favorite" to "收藏", "favoriteDevices" to "收藏的裝置",
@@ -807,7 +798,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "hotspotSettings" to "熱點設定", "httpsNote" to "自簽名證書，通過指紋校驗", "identityAnnouncedNote" to "伺服器啟動時會廣播名稱、型號和類型",
         "inFileBrowser" to "在檔案管理員中", "installPackage" to "安裝此安裝包", "ipAddressHint" to "IP 地址（可選 IP:連接埠）",
         "itemsCount" to "%s 項", "joinNetwork" to "加入“%s”", "language" to "語言",
-        "lastSeen" to "最近可見", "linkSharing" to "連結共享", "litecoin" to "萊特幣（LTC）",
+        "lastSeen" to "最近可見", "linkSharing" to "連結共享",
         "loading" to "加載中…", "locationOffNote" to "定位已關閉——Android 會在定位關閉時隱藏附近網絡，並可能阻止 Wi-Fi 直連。", "materialYou" to "Material You",
         "mediaAccessNeeded" to "需要媒體訪問權限", "message" to "消息", "messageFrom" to "來自 %s 的消息",
         "minimizeToTray" to "最小化到托盤", "model" to "型號", "moreSendOptions" to "更多傳送選項",
@@ -852,7 +843,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "startHotspot" to "開啟熱點", "startHotspotNote" to "在本裝置上開啟熱點——其他裝置加入後即可發現你，無需路由器。", "startWifiDirect" to "開啟 Wi-Fi 直連",
         "startupPage" to "啟動頁面", "startupPageNote" to "應用程式啟動時開啟的標籤頁", "stop" to "停止",
         "stopHotspot" to "關閉熱點", "stopWifiDirect" to "關閉 Wi-Fi 直連", "storage" to "存儲",
-        "supportProject" to "支持本項目", "tapAvatarToChange" to "點擊頭像即可更換", "textStagedNote" to "文本會像檔案一樣暫存——選擇上方的裝置，然後傳送給它們。",
+        "tapAvatarToChange" to "點擊頭像即可更換", "textStagedNote" to "文本會像檔案一樣暫存——選擇上方的裝置，然後傳送給它們。",
         "textTo" to "傳送文本給 %s", "thisDevice" to "本裝置", "toDevice" to "傳送給 %s",
         "totalFrom" to "共 %s · 來自 %s", "tourHint" to "滑動顯示操作 · 雙擊移除", "transfer" to "傳輸",
         "transferring" to "正在傳輸", "transfers" to "傳輸", "troubleshoot" to "疑難排解",
@@ -881,14 +872,14 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "clearWebShareTitle" to "停止共享這些檔案？", "close" to "關閉", "colorScheme" to "配色方案",
         "comingInFutureUpdate" to "將在後續更新中推出", "connect" to "連線", "connectLabel" to "連線",
         "connected" to "已連線", "connection" to "連線", "copied" to "已複製",
-        "copy" to "複製", "copyAddress" to "複製地址", "copyDownloadLink" to "複製下載連結",
+        "copy" to "複製", "copyDownloadLink" to "複製下載連結",
         "copyText" to "複製文本", "createChecksums" to "創建校驗和", "createChecksumsNote" to "為每個傳送的檔案生成 SHA-256（大檔案較慢）",
         "decline" to "拒絕", "desktop" to "桌面", "destinationFolder" to "目標資料夾",
         "destinationFolderPath" to "目標資料夾路徑", "details" to "詳細資訊", "deviceAppearsNote" to "裝置響應後會出現在列表中。",
         "deviceInfo" to "裝置資訊", "deviceModel" to "裝置型號", "deviceModelHint" to "裝置型號（留空 = 自動）",
         "deviceName" to "裝置名稱", "deviceNameAlias" to "裝置名稱（別名）", "deviceType" to "裝置類型",
         "devicesFindEachOther" to "同一網路中的裝置會自動互相發現。", "discard" to "放棄", "discoveryTimeout" to "發現超時（秒）",
-        "dismiss" to "關閉", "donate" to "捐贈", "done" to "完成",
+        "dismiss" to "關閉", "done" to "完成",
         "doneCount" to "已完成 · %s", "downloadApi" to "下載接口（API）", "editText" to "編輯文本",
         "encryptionHttps" to "加密（HTTPS）", "etaLabel" to "預計 %s", "everyVersionWithNotes" to "所有版本，附更新說明",
         "failed" to "失敗", "favorite" to "收藏", "favoriteDevices" to "收藏的裝置",
@@ -901,7 +892,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "hotspotSettings" to "熱點設定", "httpsNote" to "自簽名證書，通過指紋校驗", "identityAnnouncedNote" to "伺服器啟動時會廣播名稱、型號和類型",
         "inFileBrowser" to "在檔案管理員中", "installPackage" to "安裝此安裝包", "ipAddressHint" to "IP 地址（可選 IP:連線埠）",
         "itemsCount" to "%s 項", "joinNetwork" to "加入“%s”", "language" to "語言",
-        "lastSeen" to "最近可見", "linkSharing" to "連結共享", "litecoin" to "萊特幣（LTC）",
+        "lastSeen" to "最近可見", "linkSharing" to "連結共享",
         "loading" to "加載中…", "locationOffNote" to "定位已關閉——Android 會在定位關閉時隱藏附近網路，並可能阻止 Wi-Fi 直連。", "materialYou" to "Material You",
         "mediaAccessNeeded" to "需要媒體訪問權限", "message" to "消息", "messageFrom" to "來自 %s 的消息",
         "minimizeToTray" to "最小化到托盤", "model" to "型號", "moreSendOptions" to "更多傳送選項",
@@ -946,7 +937,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "startHotspot" to "開啟熱點", "startHotspotNote" to "在本裝置上開啟熱點——其他裝置加入後即可發現你，無需路由器。", "startWifiDirect" to "開啟 Wi-Fi 直連",
         "startupPage" to "啟動頁面", "startupPageNote" to "應用程式啟動時開啟的標籤頁", "stop" to "停止",
         "stopHotspot" to "關閉熱點", "stopWifiDirect" to "關閉 Wi-Fi 直連", "storage" to "存儲",
-        "supportProject" to "支持本項目", "tapAvatarToChange" to "點擊頭像即可更換", "textStagedNote" to "文本會像檔案一樣暫存——選擇上方的裝置，然後傳送給它們。",
+        "tapAvatarToChange" to "點擊頭像即可更換", "textStagedNote" to "文本會像檔案一樣暫存——選擇上方的裝置，然後傳送給它們。",
         "textTo" to "傳送文本給 %s", "thisDevice" to "本裝置", "toDevice" to "傳送給 %s",
         "totalFrom" to "共 %s · 來自 %s", "tourHint" to "滑動顯示操作 · 雙擊移除", "transfer" to "傳輸",
         "transferring" to "正在傳輸", "transfers" to "傳輸", "troubleshoot" to "疑難排解",

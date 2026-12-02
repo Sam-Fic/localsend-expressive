@@ -96,6 +96,6 @@ expect fun supportsWifiNetworkList(): Boolean
  * the mirror error for decorFitsSystemWindows on desktop) — so the
  * properties are built per platform here. Without it, a full-screen
  * dialog's own window paints the status bar and the navigation
- * hint black (Ernest, 2026-11-15, the Donate page).
+ * hint black (Ernest, 2026-11-15, a full-screen picker).
  */
 expect fun fullScreenDialogProperties(): DialogProperties

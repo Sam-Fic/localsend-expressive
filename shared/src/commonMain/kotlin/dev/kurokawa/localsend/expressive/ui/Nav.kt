@@ -72,10 +72,6 @@ sealed interface SettingsRoute : NavKey {
     @Serializable
     data object Desktop : SettingsRoute
 
-    /** About → donate. A full page, not a dialog: the wallets need room. */
-    @Serializable
-    data object Donate : SettingsRoute
-
     /** About → share the app. */
     @Serializable
     data object ShareApp : SettingsRoute

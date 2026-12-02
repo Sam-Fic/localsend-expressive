@@ -233,12 +233,9 @@ import androidx.graphics.shapes.Morph
 import dev.kurokawa.localsend.expressive.platform.hotspotConfigEditable
 import dev.kurokawa.localsend.expressive.theme.DarkScheme
 import dev.kurokawa.localsend.expressive.theme.LsexCornerCard
-import dev.kurokawa.localsend.expressive.theme.LsexCornerSegment
 import dev.kurokawa.localsend.expressive.theme.LsexCornerSeam
 import dev.kurokawa.localsend.expressive.theme.LsexSelectedPillCorner
 import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
-import dev.kurokawa.localsend.expressive.theme.wordmarkFamily
-import dev.kurokawa.localsend.expressive.theme.wordmarkItalicFamily
 import dev.kurokawa.localsend.expressive.theme.LightScheme
 import dev.kurokawa.localsend.expressive.theme.MinusColorSchemeIds
 import dev.kurokawa.localsend.expressive.theme.MonoDarkScheme
@@ -379,12 +376,11 @@ internal fun LsexWordmark(modifier: Modifier = Modifier) {
             }
             withStyle(
                 SpanStyle(
-                    // Ernest's mockup: the wordmark is ALL Google
-                    // Sans Flex CONDENSED (wdth 80) — "Ex" is the
-                    // same condensed cut slanted (slnt axis), with a
-                    // lowercase x. (v0.9.0 shipped a serif here; he
-                    // circled it in red, and he was right.)
-                    fontFamily = wordmarkItalicFamily(),
+                    // The wide display cut (the one every page title uses),
+                    // slanted for the "Ex" — the condensed wordmark cut is
+                    // gone (Ernest, 2026-12-02: the title must match the
+                    // flat/wide type used in the content below).
+                    fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.primary,
                 ),
@@ -394,9 +390,7 @@ internal fun LsexWordmark(modifier: Modifier = Modifier) {
         // the title of the two main pages, and it used to sit one step larger
         // than every other page's title, so the header changed height as you
         // moved between tabs.
-        style = MaterialTheme.typography.headlineSmall.copy(
-            fontFamily = wordmarkFamily(),
-        ),
+        style = MaterialTheme.typography.headlineSmall,
         modifier = modifier,
     )
 }
@@ -1061,7 +1055,10 @@ private fun PillNavItem(
     )
     Column(
         Modifier
-            .clip(RoundedCornerShape(LsexCornerSegment))
+            // A nav pill is fully round by nature — 50% of the smaller
+            // side, not a fixed dp radius. (It used to hard-code the
+            // 28dp surface corner, which is not a pill at all.)
+            .clip(RoundedCornerShape(percent = 50))
             .clickable { onClick() }
             .padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1139,11 +1136,15 @@ private fun LsexNavToolbarItem(
         label = "navItemSelectedFraction",
     )
     val f = fraction.coerceIn(0f, 1f)
+    // Tertiary family (Ernest, 2026-12-02): the selected pill sits on
+    // the tertiaryContainer bar, so it fills with the full `tertiary`
+    // (the same 40↔90 pairing a selected chip uses) instead of
+    // secondaryContainer, which previously stood on a neutral surface.
     Box(
         Modifier
             .clip(RoundedCornerShape(LsexSelectedPillCorner))
             .background(
-                scheme.secondaryContainer.copy(alpha = f),
+                scheme.tertiary.copy(alpha = f),
                 RoundedCornerShape(LsexSelectedPillCorner),
             )
             .clickable(onClick = onClick),
@@ -1156,7 +1157,7 @@ private fun LsexNavToolbarItem(
             } else {
                 FontWeight.Normal
             },
-            color = lerp(scheme.onSurface, scheme.onSecondaryContainer, f),
+            color = lerp(scheme.onTertiaryContainer, scheme.onTertiary, f),
             maxLines = 1,
             modifier = Modifier.padding(
                 start = lerp(12.dp, 44.dp, f),
@@ -1172,7 +1173,7 @@ private fun LsexNavToolbarItem(
                 Icon(
                     selectedIcon,
                     contentDescription = null,
-                    tint = scheme.onSecondaryContainer.copy(alpha = f),
+                    tint = scheme.onTertiary.copy(alpha = f),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1195,14 +1196,21 @@ private fun LsexFloatingNavBar(
     onSelect: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     HorizontalFloatingToolbar(
         expanded = true,
-        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+        // Tertiary family (Ernest, 2026-12-02): the bar's fill moved
+        // from the neutral `surfaceContainer` to `tertiaryContainer`,
+        // so the whole pill reads in the tertiary series.
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+            toolbarContainerColor = scheme.tertiaryContainer,
+            toolbarContentColor = scheme.onTertiaryContainer,
+        ),
         // M3 Expressive lifts surfaces with tonal color, not drop shadows —
         // the library's default is already Level0 (a flat pill; the Level3
         // token is still a TODO upstream). Pin it explicitly on both states
         // so the TalkBack force-collapse doesn't pop a shadow mid-state;
-        // the bar's SurfaceContainer fill separates it from the page.
+        // the tertiaryContainer fill separates it from the page.
         expandedShadowElevation = 0.dp,
         collapsedShadowElevation = 0.dp,
         modifier = modifier,
@@ -1440,20 +1448,25 @@ internal fun HomeScreen(
         }
         item {
             Surface(
+                // A capsule: the row is exactly 72dp tall (56dp avatar +
+                // 8dp padding top/bottom) and the 36dp token corner is
+                // half the height — so the ends are true semicircles, and
+                // the 8dp leading inset puts the avatar's center on the
+                // end-cap's center (the same concentric rule as the rows).
                 shape = RoundedCornerShape(LsexCornerCard),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                // The card holds ONLY the avatar + device name.
+                // The card holds ONLY the avatar + device name. No offset
+                // hack: content is centred in the capsule, so there is no
+                // dead band under the name.
                 Row(
-                    // Concentric with the card's 36dp top-left corner arc:
-                    // the arc's center sits at (36, 36) from the card edge.
-                    // The avatar is 56dp (radius 28), so shifting it
-                    // left/up 10dp moves its center from (18+28, 18+28)=(46,46)
-                    // to (36, 36) — exactly on the corner arc's center.
-                    modifier = Modifier
-                        .padding(18.dp)
-                        .offset(x = (-10).dp, y = (-10).dp),
+                    modifier = Modifier.padding(
+                        start = DeviceCardAvatarInset,
+                        end = 20.dp,
+                        top = DeviceCardAvatarInset,
+                        bottom = DeviceCardAvatarInset,
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
@@ -3727,12 +3740,15 @@ private fun StagedEditDialog(
     )
 }
 /**
- * Where a device card sits in the Nearby-devices list. STANDALONE is a
- * one-device list and keeps the selected-state pill morph; the Group*
- * positions are segments of the JOINED multi-device group (Ernest,
- * 2026-11-19: same 2dp-seam grouping as the Settings lists), where the
- * selection is a color change only — a 50dp pill mid-group would tear
- * the joined silhouette apart.
+ * Where a device card sits in the Nearby-devices list. A device card is
+ * NEVER fully pill-shaped — it is a multi-line card (avatar row + chips),
+ * so a pill radius would be twice the height it needs and read as a
+ * runaway corner (Ernest, 2026-12-02: "选中态圆角过大了"). Selection is
+ * therefore a COLOR change on every position, and the card keeps the
+ * app's one surface corner [LsexCornerCard] — the Group* positions are
+ * segments of the JOINED multi-device group (Ernest, 2026-11-19: same
+ * 2dp-seam grouping as the Settings lists), so they use the seam
+ * geometry instead.
  */
 private enum class DeviceGroupPosition {
     Standalone,
@@ -3743,10 +3759,10 @@ private enum class DeviceGroupPosition {
 
 /**
  * Device row, Ernest's mockup anatomy: unselected = pale card with a
- * primary avatar circle; selected = the whole card turns into a
- * saturated full pill (background color AND shape change — no check
- * icon; STANDALONE lists only — group rows change color only), with
- * platform + IP chips and info / favorite actions.
+ * primary avatar circle; selected = the whole card turns saturated
+ * (background color AND content color change — no check icon, no shape
+ * morph: the card keeps the 36dp surface corner), with platform + IP
+ * chips and info / favorite actions.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -3763,25 +3779,27 @@ private fun DeviceCard(
 ) {
     val strings = LocalStrings.current
     val scheme = MaterialTheme.colorScheme
-    // ONE 0..1 progress drives EVERY selected-state visual — shape and
-    // all colors — so no property can end up on the wrong side of the
-    // transition. The previous per-property `animateValueAsState`
-    // (compose 1.13.0-alpha01) never updates after its first
-    // composition: the card's container froze on the unselected color
-    // while the content snapped to the selected palette — onPrimary on
-    // surfaceContainer, i.e. the "selected but unselected colors" mess.
+    // ONE 0..1 progress drives EVERY selected-state color — container,
+    // content, subdued, chips and the avatar — so no property can end up
+    // on the wrong side of the transition. The previous per-property
+    // `animateValueAsState` (compose 1.13.0-alpha01) never updates after
+    // its first composition: the card's container froze on the unselected
+    // color while the content snapped to the selected palette — onPrimary
+    // on surfaceContainer, i.e. the "selected but unselected colors" mess.
+    // Shape is not animated: the card always keeps its resting corner.
     val selectedProgress by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = tween(250),
         label = "deviceSelect",
     )
     val shape = when (position) {
-        // Standalone cards keep the selected-state pill morph; a row
-        // inside a joined group keeps its segment silhouette and lets
-        // the selection be a COLOR change only (the way the Settings
-        // rows do it).
-        DeviceGroupPosition.Standalone ->
-            RoundedCornerShape(lerp(LsexCornerSegment, LsexSelectedPillCorner, selectedProgress))
+        // The card's corner never changes on selection: it is a
+        // multi-line card, and the app has exactly ONE surface corner
+        // (36dp). Selection is carried by the color lerp below. (The
+        // old 36 → 50dp "pill" morph made the selected card visibly
+        // rounder than the unselected ones beside it — Ernest,
+        // 2026-12-02.)
+        DeviceGroupPosition.Standalone -> RoundedCornerShape(LsexCornerCard)
         DeviceGroupPosition.GroupFirst -> minusSegmentShape(first = true, last = false)
         DeviceGroupPosition.GroupMiddle -> minusSegmentShape(first = false, last = false)
         DeviceGroupPosition.GroupLast -> minusSegmentShape(first = false, last = true)
@@ -3797,9 +3815,7 @@ private fun DeviceCard(
     // NO progress fill inside the card. The solid bar floats a few
     // px BEHIND/BELOW the card — not stuck to it (a real gap) — and
     // its ends line up with the END OF THE CARD'S BOTTOM CURVE on
-    // each side: inset = the card's corner radius. Selected cards
-    // are near-pills (wide inset), unselected cards use their
-    // normal-state radius (narrower inset) — his addition.
+    // each side: inset = the card's corner radius.
     Column(Modifier.fillMaxWidth()) {
         Card(
             onClick = onClick,
@@ -3809,18 +3825,20 @@ private fun DeviceCard(
         ) {
             Column {
         Row(
-            // LEFT padding is 0 on purpose: the avatar is 56dp, so its
-            // circle's center lands exactly at LsexCornerSegment (28dp)
-            // from the row's edge — the center of the card's large corner
-            // arc. That is the SAME concentric rule the Settings rows use
-            // (MinusLeadingChipInset: 28 − 40/2 = 8dp inset for a 40dp
-            // chip), generalized to this bigger avatar: inset = corner −
-            // diameter/2 = 28 − 56/2 = 0. Only the right inset is kept,
-            // to breathe next to the trailing action icons.
+            // The avatar is 56dp and the card's big corner is 36dp, so the
+            // concentric inset is `corner − diameter/2 = 36 − 28 = 8dp`
+            // (the SAME rule the Settings rows use: MinusLeadingChipInset
+            // = 36 − 40/2). With that inset on BOTH axes the avatar's
+            // circle shares the corner arc's center exactly (36, 36 from
+            // the card's top-left), so an even 8dp ring of card shows
+            // around the avatar in the corner — the two curves read as one
+            // object. The top inset is the same 8dp, not the 12dp the row
+            // would otherwise use, because the arc's center sits 36dp
+            // down, not 40dp.
             Modifier.padding(
-                start = 0.dp,
+                start = DeviceCardAvatarInset,
                 end = 12.dp,
-                top = 12.dp,
+                top = DeviceCardAvatarInset,
                 bottom = 12.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
@@ -3874,7 +3892,13 @@ private fun DeviceCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = DeviceCardAvatarGap + 56.dp, end = 12.dp, bottom = 12.dp),
+                .padding(
+                    // Aligned with the name column: the avatar's inset +
+                    // its diameter + the gap.
+                    start = DeviceCardAvatarInset + 56.dp + DeviceCardAvatarGap,
+                    end = 12.dp,
+                    bottom = 12.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             DeviceInfoChip(
@@ -3914,15 +3938,10 @@ private fun DeviceCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        // The bar's ends follow the row's own bottom curve:
-                        // the standalone card's animated 28→36dp, a group
-                        // row's outer 28dp — its seam corners (4dp) are too
-                        // small to line a floating bar up with.
-                        horizontal = if (position == DeviceGroupPosition.Standalone) {
-                            lerp(LsexCornerSegment, LsexCornerCard, selectedProgress)
-                        } else {
-                            MinusGroupOuterCorner
-                        },
+                        // The bar's ends follow the row's own bottom curve
+                        // (36dp everywhere; a group row's seam corners, 4dp,
+                        // are too small to line a floating bar up with).
+                        horizontal = MinusGroupOuterCorner,
                     ),
                 color = scheme.primary,
                 trackColor = scheme.surfaceContainerHighest,
@@ -4130,14 +4149,17 @@ private val MinusGroupGap = 22.dp
 /**
  * The corner of a group's outer edge (first row's top, last row's bottom).
  *
- * [LsexCornerSegment] — the app's list tier, and the same corner Material 3
- * Expressive gives a segmented list's group ends
- * (`ListTokens.ContainerShape = CornerLarge` → `shapes.large` = 28dp). This
- * is deliberately large: the whole design language is "soft, round, big
- * radius", and shrinking the group ends to 20dp left the lists looking like
- * a different app than the 36dp cards sitting next to them.
+ * [LsexCornerCard] = 36dp — the app's big corner. A group's end row is
+ * 72dp tall (see [LsexRowMinHeight] = `2 × LsexCornerCard`), so 36dp is
+ * exactly half the row height: the end rows read as CAPSULES, the two
+ * rounded ends closing the row like a pill (Ernest, 2026-12-02: "两端正好
+ * 是这个胶囊的形状"). The same number the standalone cards use, so a
+ * group's outer edge and the card beside it are one scale.
+ *
+ * The seam INSIDE the group stays [MinusGroupInnerCorner] (4dp) — only the
+ * outer ends are capsules.
  */
-private val MinusGroupOuterCorner = LsexCornerSegment
+private val MinusGroupOuterCorner = LsexCornerCard
 
 /** The corner where two segments of one group meet. */
 private val MinusGroupInnerCorner = LsexCornerSeam
@@ -4151,6 +4173,17 @@ private val MinusLeadingChipDiameter = 40.dp
  * magic number.
  */
 private val DeviceCardAvatarGap = 14.dp
+
+/**
+ * The leading inset that puts [DeviceCard]'s 56dp avatar CONCENTRIC with
+ * the card's big corner.
+ *
+ * The same concentric rule the list rows use, at the card's scale:
+ * `corner − diameter/2 = 36 − 28 = 8dp`. The avatar's circle center then
+ * lands on the corner arc's center (36, 36 from the card's top-left) and
+ * an even 8dp ring of card shows around it in the corner.
+ */
+private val DeviceCardAvatarInset = LsexCornerCard - 56.dp / 2
 
 /**
  * One metadata chip (model / IP / port) on the DeviceCard's info line — a
@@ -4180,29 +4213,33 @@ private fun DeviceInfoChip(
  * The leading inset that puts the chip's circle CONCENTRIC with the row's
  * large corner.
  *
- * The cap arc (radius [LsexCornerSegment]) is centered `LsexCornerSegment`
- * in from the row's edge, so the 40dp chip centers on the same point:
- * 28 − 20 = 8dp of row background stays as a ring around the chip
- * (Ernest, 2026-11-19 — single-line rows measure 2× the corner, 56dp, and
- * the chip sits on the cap arc's center). A multi-line row is taller than
- * the cap, so there its chip only keeps this X and centers vertically.
+ * The row is a capsule: 72dp tall, rounding at [LsexCornerCard] = 36dp
+ * (Ernest, 2026-12-02). A 36dp cap arc is centered 36dp in from the row's
+ * edge AND 36dp down from the top — the row's half-height — so the 40dp
+ * chip centers on exactly that point:
+ *
+ *     36 − 40/2 = 16dp of row background stays as a ring around the chip
+ *
+ * and the chip's circle is tangent to the cap arc from the inside
+ * (chip radius 20 + inset 16 = 36 = the row's corner radius). A multi-line
+ * row is taller than the cap, so there its chip keeps this X and centers
+ * vertically.
  */
-private val MinusLeadingChipInset = LsexCornerSegment - MinusLeadingChipDiameter / 2
+private val MinusLeadingChipInset = LsexCornerCard - MinusLeadingChipDiameter / 2
 
 /**
  * A 40–42dp thumbnail in a row's leading slot.
  *
- * Concentric with the row it sits in: the row rounds at
- * [LsexCornerSegment] and the leading slot now sits at
- * [MinusLeadingChipInset] from the edge (the same inset that puts the
- * circular chips concentric), so the thumbnail that lines up with them
- * rounds by `28 − 8 = 20`. Written as the formula rather than the number
- * so it follows if either side moves — the row's vertical padding is 0dp
- * (the height comes from the container token), so only the horizontal
- * inset can be the reference: there is no radius that is concentric with
- * two different insets at once.
+ * Concentric with the row it sits in: the row rounds at [LsexCornerCard]
+ * (36dp) and the leading slot sits at [MinusLeadingChipInset] from the
+ * edge (the same inset that puts the circular chips concentric), so the
+ * thumbnail that lines up with them rounds by `36 − 16 = 20`. Written as
+ * the formula rather than the number so it follows if either side moves —
+ * the row's vertical padding is 0dp (the height comes from the container
+ * token), so only the horizontal inset can be the reference: there is no
+ * radius that is concentric with two different insets at once.
  */
-private val ThumbnailCorner = lsexInnerCorner(LsexCornerSegment, MinusLeadingChipInset)
+private val ThumbnailCorner = lsexInnerCorner(LsexCornerCard, MinusLeadingChipInset)
 
 /**
  * The shape of ONE segment of a Minus group.
@@ -4296,7 +4333,7 @@ private fun MinusTile(
 /**
  * Minus switch row: the WHOLE row is the switch target; when ON, the
  * tile fills with secondaryContainer and its corners morph toward
- * extraLarge (28dp), and the icon circle goes active. The Switch itself
+ * extraLarge (36dp), and the icon circle goes active. The Switch itself
  * is decorative (no own change handler).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -4312,7 +4349,7 @@ private fun MinusSwitchRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     // The group's position shape — the same geometry every other row
-    // uses: 28dp at the group ends, 4dp in the middle. This row used
+    // uses: 36dp at the group ends, 4dp in the middle. This row used
     // to compute its own (16dp) ends, one more corner scale on the page.
     val resting = historyTileShape(index, count)
     // The official selectable list item carries BOTH the selected
@@ -4327,10 +4364,10 @@ private fun MinusSwitchRow(
         modifier = Modifier.fillMaxWidth(),
         shapesOverride = ListItemDefaults.shapes(
             shape = resting,
-            // Selected: the corners round out to 28dp, the way the
+            // Selected: the corners round out to 36dp, the way the
             // tile used to morph by hand.
-            selectedShape = RoundedCornerShape(LsexCornerSegment),
-            pressedShape = RoundedCornerShape(LsexCornerSegment),
+            selectedShape = RoundedCornerShape(LsexCornerCard),
+            pressedShape = RoundedCornerShape(LsexCornerCard),
             focusedShape = resting,
             hoveredShape = resting,
             draggedShape = resting,
@@ -4391,7 +4428,10 @@ internal fun PillChevron(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(LsexCornerSegment),
+        // A pill, fully rounded: 50% of the shorter side. Not a fixed
+        // dp radius — the old 28dp on a 30dp-wide surface was clamped
+        // by the layout anyway, and said nothing about the shape.
+        shape = RoundedCornerShape(percent = 50),
         color = scheme.secondaryContainer,
         modifier = modifier.size(width = 30.dp, height = 42.dp),
     ) {
@@ -4421,24 +4461,6 @@ internal fun lsexSegmentedColors(): ListItemColors =
     )
 
 /**
- * The content padding of EVERY row in the app.
- *
- * The upstream rows were hand-written: a `Surface` carrying
- * `padding(horizontal = 16.dp, vertical = 12.dp)`. The library's list
- * item ships 10dp top and bottom, so a row that moved onto
- * [SegmentedListItem] silently became 4dp shorter — and the rows that
- * stayed hand-written kept their 12dp. Two row heights on one page,
- * which is exactly the "the rows are spaced differently" complaint.
- * One padding for every row now, the upstream one.
- */
-private val MinusRowContentPadding = PaddingValues(
-    start = 16.dp,
-    end = 16.dp,
-    top = 12.dp,
-    bottom = 12.dp,
-)
-
-/**
  * The minimum height of a single-line list row, expressed as 2× the app's
  * big corner radius [LsexCornerCard] (36dp → 72dp).
  *
@@ -4457,23 +4479,20 @@ private val MinusRowContentPadding = PaddingValues(
  * default one-line floor, which `InteractiveListItem` applies only when
  * the caller sets no height (`constraints.minHeight == 0`).
  *
- * Note the row's corner SHAPE still follows the group geometry
- * ([LsexCornerSegment] = 28dp via [lsexSegmentedShapes]) — this token
- * governs only the HEIGHT floor, which the user bound to the bigger card
- * radius rather than the row's own corner. The leading cap arc / chip
- * concentricity (see [MinusLeadingChipInset]) is an X-position rule and
- * is unaffected: the chip still centers on the row's 28dp corner arc
- * horizontally while the (taller) row centers it vertically.
+ * The row's corner SHAPE follows the same number ([LsexCornerCard] =
+ * 36dp via [lsexSegmentedShapes] / [minusRowShapes]), so a single-line row
+ * is a true capsule: radius = height / 2 = 36dp, and the two rounded ends
+ * close the row like a pill (Ernest, 2026-12-02). The leading chip is
+ * concentric with that cap arc (see [MinusLeadingChipInset]).
  */
 private val LsexRowMinHeight = LsexCornerCard * 2
 
 /**
  * The list item's content padding. Zero vertical: the row heights come
- * from the library's container tokens exactly (one line 56dp = 2× the
- * corner, two lines 72dp, three 88dp) — the default 10dp top/bottom here
- * would ride on top of the token height and push a single-line row to
- * 60dp, past the concentric geometry, while squashing the 40dp chip into
- * what's left.
+ * from [LsexRowMinHeight] (72dp = 2 × the corner radius) exactly — the
+ * default 10dp top/bottom here would ride on top of that height and push
+ * a single-line row past the concentric geometry, while squashing the
+ * 40dp chip into what's left.
  */
 private val LsexRowContentPaddingWithLeading = PaddingValues(
     start = MinusLeadingChipInset,
@@ -4481,7 +4500,7 @@ private val LsexRowContentPaddingWithLeading = PaddingValues(
 )
 
 /** Same, for rows with no leading slot: the text keeps the 16dp inset
- * (the chip's 8dp would hug the cap). */
+ * (the chip's 16dp would hug the cap). */
 private val LsexRowContentPaddingNoLeading = PaddingValues(
     start = 16.dp,
     end = 16.dp,
@@ -4519,9 +4538,9 @@ private fun MinusLeadingIconSpaced(icon: ImageVector, active: Boolean) {
  * The shapes [LsexSegmentedItem] actually draws with.
  *
  * One group geometry for the whole app — [historyTileShape]: the
- * group's first row rounds at the top (28dp), the rows in between keep
+ * group's first row rounds at the top (36dp), the rows in between keep
  * the small corner (4dp), the last row rounds at the bottom, and a
- * lone item is 28dp all round. The library's own `segmentedShapes()`
+ * lone item is 36dp all round. The library's own `segmentedShapes()`
  * rounds the ends at `shapes.large` too, but it leaves a single-item
  * group at CornerExtraSmall (4dp) on every corner — so a collapsed
  * section header rendered almost square (Ernest's v0.10.0 verdict).
@@ -4549,12 +4568,12 @@ private fun MinusLeadingIconSpaced(icon: ImageVector, active: Boolean) {
 @Composable
 internal fun lsexSegmentedShapes(index: Int, count: Int): ListItemShapes {
     // The SAME group geometry the Minus groups use
-    // ([historyTileShape]): the group's first row rounds at the top,
-    // the rows in between keep the small 4dp corner, the last row
-    // rounds at the bottom.
+    // ([historyTileShape]): the group's first row rounds at the top
+    // (36dp), the rows in between keep the small 4dp corner, the last
+    // row rounds at the bottom.
     //
     // The library's own `segmentedShapes` would give 16dp here while
-    // the Minus groups give 20dp — two scales for the same visual
+    // the Minus groups give 36dp — two scales for the same visual
     // job, which is what made the page look assembled from two
     // different apps. One scale now: the Minus one, because that is
     // the app's own drawing.
@@ -4563,7 +4582,7 @@ internal fun lsexSegmentedShapes(index: Int, count: Int): ListItemShapes {
     // own motion (resting corner -> a roomier corner under the
     // finger). Every shape in the set is a `RoundedCornerShape`, so
     // the library interpolates the corner radii.
-    val pressed = RoundedCornerShape(LsexCornerSegment)
+    val pressed = RoundedCornerShape(LsexCornerCard)
     return ListItemDefaults.shapes(
         shape = resting,
         selectedShape = resting,
@@ -4584,7 +4603,7 @@ internal fun LsexSegmentedItem(
     // Null = a STATIC (non-interactive) row: renders through
     // SegmentedListItem's no-interaction overload so it keeps the same
     // concentric geometry as its clickable neighbours — token
-    // contentPadding, the 8dp leading-chip inset, the CenterVertically
+    // contentPadding, the 16dp leading-chip inset, the CenterVertically
     // row height, and the group-position `shapes` — but with no ripple
     // or press morph. This is what the settings static rows (Appearance
     // header, Quick-share tile) were missing: as bare `Surface` tiles
@@ -4713,7 +4732,7 @@ private fun minusRowShapes(resting: RoundedCornerShape): ListItemShapes {
     // The rows sit at 36dp (group ends) or 4dp (group middles); the
     // pressed corner rounds OUT to the full 36dp, so group middles
     // morph up while group ends (already 36dp) stay put.
-    val pressed = RoundedCornerShape(LsexCornerSegment)
+    val pressed = RoundedCornerShape(LsexCornerCard)
     return ListItemDefaults.shapes(
         shape = resting,
         selectedShape = resting,
@@ -5124,44 +5143,6 @@ private fun MinusThemeModeGroup(
         }
     }
 }
-/** Copy-to-clipboard button with a brief check-mark confirmation. */
-@Composable
-private fun CopyButton(text: String) {
-    val strings = LocalStrings.current
-    val scheme = MaterialTheme.colorScheme
-    val clipboard = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(1200)
-            copied = false
-        }
-    }
-    LsexIconButton(
-        onClick = {
-            clipboard.setText(AnnotatedString(text))
-            copied = true
-        },
-        // Not flat: the same 40dp chip the leading icons use, so the
-        // button reads as a button (surfaceContainerHighest circle)
-        // instead of a bare glyph floating in the row.
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = scheme.surfaceContainerHighest,
-        ),
-    ) {
-        Icon(
-            if (copied) {
-                MaterialSymbols.Outlined.Check
-            } else {
-                MaterialSymbols.Outlined.Content_copy
-            },
-            contentDescription = strings.copyAddress,
-            tint = if (copied) scheme.primary else scheme.onSurfaceVariant,
-        )
-    }
-}
-
-
 /** Where LSEx releases live — the link the Share page hands out. */
 private const val LSEX_RELEASES_URL =
     "https://github.com/kurokawaerne/localsend-expressive/releases"
@@ -5214,7 +5195,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
             ) {
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerSegment),
+                        shape = RoundedCornerShape(LsexCornerCard),
                         icon = MaterialSymbols.OutlinedFilled.Link,
                         title = strings.copyDownloadLink,
                         subtitle = if (copied) "Copied" else LSEX_RELEASES_URL,
@@ -5226,7 +5207,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                 }
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerSegment),
+                        shape = RoundedCornerShape(LsexCornerCard),
                         icon = MaterialSymbols.OutlinedFilled.Bluetooth,
                         title = strings.shareViaBluetooth,
                         subtitle = strings.opensShareSheetBluetooth,
@@ -5235,7 +5216,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                 }
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerSegment),
+                        shape = RoundedCornerShape(LsexCornerCard),
                         icon = MaterialSymbols.OutlinedFilled.Open_in_new,
                         title = strings.openReleasesPage,
                         subtitle = strings.everyVersionWithNotes,
@@ -5246,7 +5227,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                     // Quick Share joins when the protocol lands (its own
                     // release after v0.12.4 — see the research notes).
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerSegment),
+                        shape = RoundedCornerShape(LsexCornerCard),
                         icon = MaterialSymbols.OutlinedFilled.Share,
                         title = strings.quickShare,
                         subtitle = strings.comingInFutureUpdate,
@@ -5256,130 +5237,6 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
             }
         }
     }
-}
-
-/**
- * The Donate page (Ernest, 2026-11-13): ONE section reached from a
- * single Settings entry — his words and wallets, every address with
- * a copy button.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun DonateContent(onDismiss: () -> Unit) {
-    val strings = LocalStrings.current
-    val scheme = MaterialTheme.colorScheme
-    val ltcAddress = "ltc1q2t7pg8xyyqvu2cm2jxpxtqcxr5layxztf32q5g"
-    val wallets = listOf(
-        "Bitcoin (BTC)" to "bc1qvfr0kk56lhjn72fklaeg83flq3tjapls6gtpmy",
-        "Bitcoin Cash (BCH)" to
-            "qpg572zm69ln9tskesg4lptqjdde29260uqqvg4zpk",
-        "TON" to "UQAOQmzcUNKFfyvKMr8z5dTK1rBdj1D4uopw0G9Lxnpp6lw3",
-        "USDT (TRC20 · Tron)" to "TVfwxMMa4dsAsRmd6VNkV1sUcGFK8TKwSA",
-        "USDT (ERC20 · Ethereum)" to
-            "0x796759d5c38fF7CF1b452b8AB92a5ec23f16CC66",
-        "Tron (TRX)" to "TVfwxMMa4dsAsRmd6VNkV1sUcGFK8TKwSA",
-        "Ethereum (ETH)" to
-            "0x796759d5c38fF7CF1b452b8AB92a5ec23f16CC66",
-    )
-    val scrollState = rememberScrollState()
-    Column(Modifier.fillMaxSize().background(pageBackground())) {
-        LsexPageHeader(
-            scrolled = scrollState.value > 0,
-            containerColor = pageBackground(),
-            onBack = onDismiss,
-        ) {
-            LsexPageTitle(strings.donate)
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = LsexFloatingBarClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-                Surface(
-                    shape = RoundedCornerShape(LsexCornerCard),
-                    color = scheme.surfaceContainer,
-                ) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        horizontalAlignment =
-                            Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            "😺 The QR code is my 🪙Litecoin wallet, " +
-                                "which is the preferred coin.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                        )
-                        QrCode(ltcAddress)
-                        Text(strings.litecoin,
-                            style = MaterialTheme.typography
-                                .bodyMediumEmphasized,
-                        )
-                        Row(
-                            verticalAlignment =
-                                Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                ltcAddress,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                                fontFamily = FontFamily.Monospace,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
-                            )
-                            CopyButton(ltcAddress)
-                        }
-                    }
-                }
-                Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                ) {
-                    wallets.forEachIndexed { index, (label, address) ->
-                        LsexSegmentedItem(
-                            index = index,
-                            count = wallets.size,
-                            supporting = {
-                                Text(
-                                    address,
-                                    fontFamily = FontFamily.Monospace,
-                                )
-                            },
-                            trailing = { CopyButton(address) },
-                        ) {
-                            Text(label)
-                        }
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(LsexCornerCard),
-                    color = scheme.surfaceContainer,
-                ) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            "Huge thanks for the support 🙂! ✨",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            "print(\"You're helping me get done " +
-                                "with my studies, pay internet and " +
-                                "get some snacks\")",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                            fontFamily = FontFamily.Monospace,
-                        )
-                    }
-                }
-            }
-        }
 }
 
 /**
@@ -5850,20 +5707,6 @@ internal fun SettingsScreen(
                         keyPrefix = "snav",
                     )
                 minusGroupItems(
-                        title = null,
-                        rows = listOf { _, _, shape ->
-                            MinusNavRow(
-                                shape = shape,
-                                icon = MaterialSymbols.OutlinedFilled
-                                    .Volunteer_activism,
-                                title = strings.donate,
-                                subtitle = strings.supportProject,
-                                onClick = { openSettingsPage(SettingsRoute.Donate) },
-                            )
-                        },
-                        keyPrefix = "s9",
-                    )
-                    minusGroupItems(
                         title = null,
                         rows = listOf { _, _, shape ->
                             MinusNavRow(
@@ -6999,12 +6842,9 @@ internal fun SettingsScreen(
                 }
             }
         }
-        // About → donate / share: pages of THIS stack, so they get the same
-        // push transition and the same back handling as every other
-        // Settings page. They used to be dialogs with their own slide.
-        entry<SettingsRoute.Donate>(swipeDismiss = navSwipeDismiss) {
-            DonateContent(onDismiss = { backStack.removeLastOrNull() })
-        }
+        // About → share: a page of THIS stack, so it gets the same push
+        // transition and the same back handling as every other Settings
+        // page. It used to be a dialog with its own slide.
         entry<SettingsRoute.ShareApp>(swipeDismiss = navSwipeDismiss) {
             ShareAppContent(onDismiss = { backStack.removeLastOrNull() })
         }
@@ -7507,7 +7347,10 @@ private fun OutboxJobCard(
     }
     Card(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(LsexCornerSegment),
+        // A job card floats ALONE in the sending list → the big corner
+        // (36dp). The file rows inside sit 16dp in, so they take
+        // `36 − 16 = 20` and stay concentric with this card's edge.
+        shape = RoundedCornerShape(LsexCornerCard),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -7588,7 +7431,9 @@ private fun OutboxFileRow(
 ) {
     val strings = LocalStrings.current
     Surface(
-        shape = RoundedCornerShape(LsexCornerSegment),
+        // Nested in [OutboxJobCard]'s 16dp-padded column, so it takes
+        // the concentric inner corner: 36 − 16 = 20dp.
+        shape = RoundedCornerShape(lsexInnerCorner(LsexCornerCard, 16.dp)),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -7688,6 +7533,10 @@ private fun QrCode(content: String) {
     }
     val dark = MaterialTheme.colorScheme.onSurface
     Surface(
+        // The QR plate is 20dp: nested in a 36dp card behind a 16dp
+        // padding that is `36 − 16 = 20` (the concentric rule). Where
+        // the plate floats on the page instead of inside a card, the
+        // same 20dp simply reads as the plate's own roundness.
         shape = RoundedCornerShape(lsexInnerCorner(LsexCornerCard, 16.dp)),
         color = Color.White,
         modifier = Modifier.size(176.dp),
@@ -8037,7 +7886,7 @@ private fun ConnectivityTile(
     Card(
         onClick = onClick,
         modifier = modifier.height(76.dp),
-        shape = RoundedCornerShape(LsexCornerSegment),
+        shape = RoundedCornerShape(LsexCornerCard),
         colors = CardDefaults.cardColors(
             containerColor = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
             contentColor = if (active) scheme.onPrimaryContainer else scheme.onSurface,
@@ -8586,7 +8435,7 @@ internal fun ShareScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(LsexCornerSegment))
+                            .clip(RoundedCornerShape(LsexCornerCard))
                             .clickable { onShowDeviceTransfers(device) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -9246,7 +9095,7 @@ fun TransferSheet(
                 item { SectionTitle(strings.sending) }
                 item {
                     Surface(
-                        shape = RoundedCornerShape(LsexCornerSegment),
+                        shape = RoundedCornerShape(LsexCornerCard),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -9600,7 +9449,9 @@ private fun ReceiveQueueRow(
 ) {
     val strings = LocalStrings.current
     Surface(
-        shape = RoundedCornerShape(LsexCornerSegment),
+        // A queue row floats ALONE (the queue stacks its rows with an 8dp
+        // gap, it is not a joined group) → the big corner (36dp).
+        shape = RoundedCornerShape(LsexCornerCard),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {

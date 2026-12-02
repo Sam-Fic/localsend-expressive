@@ -8,23 +8,31 @@
 
 ## 0. 一句话总纲
 
-LSEx 是一个**刻意做得比 Material 3 默认更大、更软、更圆**的 Material 3 Expressive 应用。它的一致性来自一套很小的 token（两个大圆角 + 一个接缝 + 一个同心公式），以及"所有嵌套都过同一个公式"的纪律。**任何手写 dp 圆角、任何绕过公式的嵌套，几乎一定破坏了同心。**
+LSEx 是一个**刻意做得比 Material 3 默认更大、更软、更圆**的 Material 3 Expressive 应用。它的一致性来自一套很小的 token（**一个大圆角** + 一个接缝 + 一个选中药丸 + 一个同心公式），以及"所有嵌套都过同一个公式"的纪律。**任何手写 dp 圆角、任何绕过公式的嵌套，几乎一定破坏了同心。**
 
 ---
 
 ## 1. 圆角尺度（The corner scale）
 
-这是整套设计最重要的部分。**只有两个大圆角，一个接缝，和一个公式。**
+这是整套设计最重要的部分。**只有一个大圆角，一个接缝，和一个公式。**
 
-### 1.1 两个 tier
+### 1.1 单一 tier
 
 | Token | 值 | 用途 |
 |---|---|---|
-| `LsexCornerSegment` | **28dp** | 属于列表组的行、菜单气泡。对应 M3 Expressive 的 `ListTokens.ContainerShape = CornerLarge`。 |
-| `LsexCornerCard` | **36dp** | 独立卡片、tile、面板、sheet。对应 M3 的 `Shapes.extraLarge`。 |
+| `LsexCornerCard` | **36dp** | **所有**表面：列表行、列表组外角、独立卡片、tile、面板、sheet、菜单气泡。对应 M3 的 `Shapes.extraLarge`。 |
 | `LsexCornerSeam` | **4dp** | **同一组**内两段相接处的内角（对应 M3 `CornerExtraSmall`）。 |
+| `LsexSelectedPillCorner` | **50dp** | 单行导航/工具条药丸的"全圆"目标（瞬态，不参与嵌套同心）。**多行卡片不用**。 |
 
-> **为什么只有两个：** "bigger and softer" 是 expressive pass 的核心目标，圆角是最远就能看见的部分。历史上几个页面混进过 14/16/20dp 的卡片圆角，那不是设计决策而是**漂移**——它让相邻两张卡一张比另一张更圆。发现手写 dp 圆角就当漂移处理。
+> **为什么只有一个：** "bigger and softer" 是 expressive pass 的核心目标，圆角是最远就能看见的部分。历史上几处混进过 14/16/20dp 的卡片圆角，那不是设计决策而是**漂移**——它让相邻两张卡一张比另一张更圆。发现手写 dp 圆角就当漂移处理。
+>
+> **为什么是 36dp：** 36dp 恰好是单行文字行高（72dp）的一半，所以**单行行的两端是真正的胶囊**（Ernest, 2026-12-02）。它同时是"最圆"的表面圆角，跟行高绑死，任何一处行高改动都要回头看这个数。
+>
+> 2026-12-02 之前是 28dp / 36dp 两档（`LsexCornerSegment` + `LsexCornerCard`）。两档制造成了两件坏事：一是"行 vs 卡"要靠记两套数字，二是行高已经是 72dp 而行角还停在 28dp → 高度与半径脱钩，单行行根本不是胶囊。两档制在该日整体退役，`LsexCornerSegment` token 删除。
+>
+> **例外只有两个，且都不是"表面圆角"：**
+> - `LsexSelectedPillCorner` 50dp — **单行**导航/工具条药丸（瞬态）。多行卡片绝不取这个值：卡片是"头像行 + chips"两行，全圆半径约等于它需要的圆角的两倍，视觉上就是"圆角过大"（Ernest, 2026-12-02）。卡片的选中态只换色，圆角仍是 36dp。
+> - 菜单项之间的 12dp 缺口（`LsexMenuItemInnerCorner`）— 那是项与项之间的软缺口，不是嵌套 inset，不参与同心公式。
 
 ### 1.2 同心公式（The concentric rule）
 
@@ -44,11 +52,15 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 | 外层 | inset | 内层圆角 |
 |---|---|---|
-| 菜单气泡 28dp | 4dp（菜单项 inset） | `lsexInnerCorner(28, 4)` = **24dp** |
-| 列表行 28dp | 8dp（前导槽 inset `MinusLeadingChipInset`） | 42dp 缩略图 → **20dp** |
+| 菜单气泡 36dp | 4dp（菜单项 inset） | `lsexInnerCorner(36, 4)` = **32dp** |
+| 列表行 36dp | 16dp（前导槽 inset `MinusLeadingChipInset`，水平） | 42dp 缩略图 → **20dp** |
 | 卡片 36dp | 16dp（行内边距） | QR 底板 → **20dp** |
+| 设备卡 36dp | 8dp（头像槽 inset `DeviceCardAvatarInset`） | 56dp 头像 → **28dp** |
+| 发送队列卡 36dp | 16dp（列内边距） | `OutboxFileRow` → **20dp** |
 
-> **纪律：** 任何新放进这两个 tier 里的东西，圆角都走 `lsexInnerCorner`。**如果一个半径必须手敲数字，那这个嵌套几乎肯定不同心。**
+> **水平 vs 垂直：** 缩略图这类"内容行内、垂直居中"的元素，只有水平 inset 能当参照——垂直方向它跟着行高走，没有一个半径能同时对齐两个 inset。所以公式只保证水平方向的同心，垂直方向靠居中。
+
+> **纪律：** 任何新放进这个 tier 里的东西，圆角都走 `lsexInnerCorner`。**如果一个半径必须手敲数字，那这个嵌套几乎肯定不同心。**
 
 ### 1.3 同心设计的两种手法
 
@@ -56,11 +68,14 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 **(a) 前导 chip / avatar 的圆心对齐行角弧**
 
-一行 28dp 圆角的前导处，角弧的**圆心**位于距行顶点 `(28, 28)` 处。要让一个圆形 chip 与该弧同心，就把 chip 的圆心也放在 `(28, 28)`：
+一行 36dp 圆角的前导处，角弧的**圆心**位于距行顶点 `(36, 36)` 处。要让一个圆形 chip 与该弧同心，就把 chip 的圆心也放在 `(36, 36)`：
 
-- 设置页 40dp chip：`inset = 28 − 40/2 = 8dp` → `MinusLeadingChipInset`
-- 设备卡 56dp avatar：`inset = 28 − 56/2 = 0dp`（圆心正好落在弧心上）
-- "Your device" 卡 52dp avatar（现在是胶囊卡 stadium，端帽半圆弧心在 `(高/2, 高/2)` = `(44,44)`）：`padding(18)` 让 avatar 圆心正好落在 `(18+26, 18+26) = (44,44)`，无需 offset。旧版是 36dp 角卡时曾用 `offset(-8,-8)`，改胶囊后已删除。
+- 设置页 40dp chip：`inset = 36 − 40/2 = 16dp` → `MinusLeadingChipInset`
+- 42dp 缩略图：同样骑在这条弧上 → `ThumbnailCorner = lsexInnerCorner(36, 16)` = 20dp
+- 设备卡 56dp avatar：`inset = 36 − 56/2 = 8dp` → `DeviceCardAvatarInset`（圆心正好落在弧心上）
+- "Your device" 卡 56dp avatar：卡角 36dp → 弧心 (36,36)。`padding(18)` + `offset(-10,-10)` 把 avatar 圆心从 (46,46) 移到 (36,36)，正好落在弧心上。
+
+> **组内中间行的例外：** 组内的行是 4dp 内角，没有 36dp 的大弧可对齐——它们的 chip 只是沿用同一个 16dp inset，保持整列 chip 对齐，不谈"同心"。同心的说法只对**组首/组尾/独立行**成立（那里才有 36dp 的大圆角）。
 
 **(b) 用位置平移把元素"推"到弧心上**
 
@@ -74,13 +89,13 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 ## 2. 分组列表（Segmented group）
 
-LSEx 的列表不是一张卡包一堆行，而是**一组贴在页面背景上的分段 tile**：组首/组尾 28dp，组中间 4dp，相邻 tile 之间一条细缝。
+LSEx 的列表不是一张卡包一堆行，而是**一组贴在页面背景上的分段 tile**：组首/组尾 36dp，组中间 4dp，相邻 tile 之间一条细缝。
 
 ### 2.1 组几何
 
 | Token | 值 | 含义 |
 |---|---|---|
-| `MinusGroupOuterCorner` | 28dp | 组首/组尾的外角 |
+| `MinusGroupOuterCorner` | 36dp（`LsexCornerCard`） | 组首/组尾的外角 |
 | `MinusGroupInnerCorner` | 4dp（`LsexCornerSeam`） | 组内相接处的角 |
 | `ListItemDefaults.SegmentedGap` | **2dp** | 同组相邻两行的缝（直接采用 M3 Expressive 官方行缝 token） |
 | `MinusGroupGap` | 22dp | 组与组之间的间距 |
@@ -90,10 +105,10 @@ LSEx 的列表不是一张卡包一堆行，而是**一组贴在页面背景上�
 形状由 `minusSegmentShape(first, last)` / `historyTileShape(index, count)` 按位置给：
 
 ```
-Standalone / 单行      → 四角 28dp
-GroupFirst             → 上角 28dp，下角 4dp
+Standalone / 单行      → 四角 36dp（= 行高 72dp 的一半 → 真胶囊）
+GroupFirst             → 上角 36dp，下角 4dp
 GroupMiddle            → 四角 4dp
-GroupLast              → 上角 4dp，下角 28dp
+GroupLast              → 上角 4dp，下角 36dp
 ```
 
 ### 2.2 组的实现模式
@@ -153,7 +168,7 @@ val container = lerp(scheme.surfaceContainer, scheme.primary, selectedProgress)
 val content   = lerp(scheme.onSurface, scheme.onPrimary, selectedProgress)
 ```
 
-单一进度驱动全部属性，**形状和颜色天然同步，不会属性间错拍**。非选中态的例子（滚动带、透明→实色）同构：
+单一进度驱动全部颜色属性，**不会属性间错拍**。形状不参与这个进度（表面圆角恒为 36dp，见 §6）。非选中态的例子（滚动带、透明→实色）同构：
 
 ```kotlin
 // 滚动时从透明背景 lerp 到 surfaceContainer，加一条分割线淡入
@@ -173,7 +188,7 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 
 - 全部 `Google Sans Flex` **静态实例**（不用 variable font——Android 上 variable 只渲染默认实例，忽略字重和 ROND 轴）。
 - text 系列：`wdth 100 / ROND 35`；display 系列：`wdth 118 / ROND 100`；opsz 固定 18。
-- **Wordmark** 单独用 condensed cut（`wdth 80 / ROND 100 / wght 600`），"Ex" 用斜体孪生（`slnt -10`）。是同一字体的不同样式，不是宽体 display cut。
+- **Wordmark** 用与页面标题相同的 display cut（`wdth 118 / ROND 100`，`headlineSmall` 的字体），"Ex" 用合成斜体。condensed cut（`wdth 80`）已弃用（2026-12-02：标题要跟下方设备名一样是扁宽的字体）。
 - **每一个样式（base + emphasized）都显式设成 GS Flex**，emphasized = 同 cut 强一档字重。历史上漏了 emphasized 档，导致组头/导航/强调按钮回退到平台字体。
 - `FontFamily` 身份必须 `remember` 稳定——每次重组重建会重新测量所有文本（曾导致设置页卡顿）。
 
@@ -202,14 +217,16 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 | `LsexIconButton` | 官方 expressive icon button |
 | `LsexSegmentedItem` | **本应用列表行**，包 `SegmentedListItem`，按 index/count 给组位置形状，按 leading 有无切 content padding |
 | `LsexListTile` | 文本 slot 便捷封装（headline + supporting） |
-| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` | 菜单。气泡 28dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 24dp（同心），项间缝 12dp |
+| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` | 菜单。气泡 36dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 32dp（同心），项间缝 12dp |
 | `LsexExpandableSection` | 可展开分组，自带高度动画 |
 | `LsexPinnedTopBar` / `LsexPageHeader` | 顶栏 / 页头 |
-| `PillChevron` | 竖向 24×40dp 胶囊 chevron，放可展开分组的 trailing |
+| `PillChevron` | 竖向 30×42dp 胶囊 chevron（`RoundedCornerShape(percent = 50)`，真药丸），放可展开分组的 trailing |
 | `MinusLeadingIcon` / `MinusLeadingIconSpaced` | 前导圆 chip（40dp 底 + 20dp glyph），同心 inset |
 | `InfoChip` | 信息小 pill（CircleShape，labelMedium） |
 
-**菜单同心**是同心规则的一个完整实例：气泡 28dp，菜单项 inset 4dp，所以菜单项外角 = `lsexInnerCorner(28, 4)` = 24dp，项间缝用 12dp（而非官方的"方角 inside 圆气泡"）。
+**菜单同心**是同心规则的一个完整实例：气泡 36dp，菜单项的水平 inset 4dp（库自己的 `DropdownMenuSelectableItemPadding`），所以菜单项外角 = `lsexInnerCorner(36, 4)` = 32dp，项间缝用 12dp（而非官方的"方角 inside 圆气泡"）。
+
+> 菜单项的**垂直**间隙是组的 2dp（官方 `DropdownMenuGroupVerticalPadding`），要垂直同心得是 34dp——一个形状只有一个半径，所以水平规则优先（项的侧角才是真正贴到气泡边缘的那两个）。**动作菜单**额外加 2dp（`ActionMenuVerticalCompensation`），垂直间隙正好 4dp，两轴都同心。
 
 ---
 
@@ -227,7 +244,7 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
   - 时长统一 M3e `DurationMedium1 = 250ms`；纯位移，**不带透明度变化**（见 `App.kt` 的 `LsexNavAppearDurationMs` 与 TabBar `AnimatedVisibility`）。
 - 状态颜色过渡统一 `tween(250)`（见 §3.3）。
 
-> **选中态的形状 + 颜色必须由同一个进度驱动**，别分开动画——否则形状和颜色会错拍。
+> **选中态：** 颜色过渡由单一 float 进度 + lerp 驱动（见 §3.3）。**形状不跟着变**——圆角始终是 36dp，只有颜色/内容色在变；凡是靠"选中就变圆"的手法（旧的 DeviceCard 36→50dp 药丸）都已退役，它会让选中的卡比旁边的卡明显更圆。
 
 ---
 
@@ -243,7 +260,8 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 
 新增或修改任何 UI 前，过一遍：
 
-- [ ] 圆角是不是只有 28dp / 36dp / 4dp（接缝）？有没有手敲的 dp 圆角 = 漂移？
+- [ ] 圆角是不是只有 36dp（表面）/ 4dp（接缝）/ 50dp（选中药丸）？有没有手敲的 dp 圆角 = 漂移？
+- [ ] 单行文字的行是不是 72dp 高、36dp 角（= 胶囊）？行高与圆角半径是不是还绑着？
 - [ ] 嵌套的子表面圆角是否过了 `lsexInnerCorner`？
 - [ ] 前导图标是否骑在圆 chip 上（不是裸 Icon）？chip/ avatar 是否与行角弧同心？
 - [ ] 用 `offset` 做同心平移时，是否用实测像素验证了弧心重合？

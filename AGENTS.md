@@ -27,8 +27,8 @@
 
 | 问题 | 答案 |
 |---|---|
-| 两个大圆角是多少？ | 行/组 28dp，卡片 36dp |
-| 同一组的接缝是多少？ | 4dp，行间距 3dp |
+| 表面圆角是多少？ | **只有一个：36dp**（行/组/卡/菜单气泡都是它；单行行高 72dp = 2×36 → 两端是胶囊） |
+| 同一组的接缝是多少？ | 4dp，行间距 2dp（`ListItemDefaults.SegmentedGap`） |
 | 嵌套圆角怎么算？ | `lsexInnerCorner(outer, inset)` = outer − inset |
 | 选中态换色怎么写？ | `animateFloatAsState` 进度 + `lerp`，**不用** `animateValueAsState` |
 | 列表行组件用哪个？ | `LsexSegmentedItem` |

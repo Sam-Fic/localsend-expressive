@@ -27,8 +27,6 @@ import dev.kurokawa.localsend.expressive.resources.gsf_display_bold
 import dev.kurokawa.localsend.expressive.resources.gsf_display_extrabold
 import dev.kurokawa.localsend.expressive.resources.gsf_display_medium
 import dev.kurokawa.localsend.expressive.resources.gsf_display_semibold
-import dev.kurokawa.localsend.expressive.resources.gsf_wordmark_semibold
-import dev.kurokawa.localsend.expressive.resources.gsf_wordmark_semibold_italic
 import dev.kurokawa.localsend.expressive.resources.gsf_text_bold
 import dev.kurokawa.localsend.expressive.resources.gsf_text_medium
 import dev.kurokawa.localsend.expressive.resources.gsf_text_regular
@@ -119,48 +117,44 @@ internal val MonoDarkScheme = darkColorScheme(
 
 // ── The corner scale ────────────────────────────────────────────────
 //
-// Two big corners, one seam, and a formula for everything nested.
+// ONE big corner, one seam, and a formula for everything nested.
 //
 // This app is deliberately round — "bigger and softer than the classic
 // defaults" was the whole point of the expressive pass, and the corners are
-// the part of it you see from across the room. So there are exactly two
-// sizes, and both are large:
+// the part of it you see from across the room. So there is exactly ONE
+// surface corner, and it is large:
 //
-//   segment (28dp)  a row that belongs to a list group, a menu bubble
-//   card    (36dp)  a standalone card, tile, panel or sheet
+//   card    (36dp)  every surface: list rows, group ends, cards, tiles,
+//                   panels, sheets, the menu bubble
 //
-// 28dp is what Material 3 Expressive itself gives a segmented list's group
-// ends (`ListTokens.ContainerShape = CornerLarge`), 36dp is its
-// `Shapes.extraLarge`, and both are the numbers this app shipped with.
-// (These were briefly unified to a single 36dp on 2026-11-21, then reverted
-// the same day — the two-tier split is the intended design.) Anything else —
-// the 14dp / 16dp / 20dp card corners that had crept into a handful of
-// screens — is drift, not a design decision: it made one card rounder than
-// the one beside it.
-internal val LsexCornerSegment = 28.dp
-
-// Where 28dp shows up (components, not line numbers — those drift):
-//   • the whole segmented-group system — `lsexSegmentedShapes` /
-//     `minusSegmentShape` / `historyTileShape`, so every list row and group
-//     end in Settings, Share, device list, Inbox and History;
-//   • the segmented row itself — `LsexListTile`, `MinusSwitchRow`;
-//   • the nav pill — `PillNavItem` (resting shape);
-//   • the device card as a GROUP ROW — `DeviceCard` (lerp start);
-//   • tiles that sit in a group — `ConnectivityTile`, `OutboxJobCard` /
-//     `OutboxFileRow`, the rows in `ShareAppContent`, `TransferSheet`,
-//     `DraggableQueueRows`, `ShareScreen`.
-// It is also the menu bubble (`LsexMenuContainerCorner`), which then feeds
-// the concentric 24dp menu item (see [lsexInnerCorner]).
+// 36dp is Material 3 Expressive's `Shapes.extraLarge`, and it is what this
+// app shipped with. It is ALSO exactly half of the single-line row height
+// (72dp), so a one-line row is a true capsule: radius = height / 2, the two
+// ends closing the row like a pill (Ernest, 2026-12-02). Anything else —
+// the 14dp / 16dp / 20dp / 28dp corners that had crept into a handful of
+// screens — is drift, not a design decision: it made one surface rounder
+// than the one beside it.
+//
+// (The two-tier 28dp / 36dp split was reverted here on 2026-12-02: with
+// the row corner at 36dp the row IS a capsule, and a second, smaller
+// "segment" tier only existed to make grouped rows look different from
+// standalone ones — which made a group look like a different app from the
+// card beside it.)
 
 /**
- * A standalone card, tile, panel or sheet.
+ * THE surface corner radius — 36dp.
  *
- * Where 36dp shows up (components, not line numbers): `AppScaffold`'s global
- * snackbar/prompt, the standalone cards on `HomeScreen` (e.g. "Your device"),
- * `MediaBrowser`'s preview card, `DonateContent`'s cards, a standalone panel
- * in `ShareScreen`, the `TransferSheet` panel itself, and
- * `AvatarPickerDialog`. The rule of thumb: 36dp is what floats ALONE; a
- * surface that joins a group takes [LsexCornerSegment] instead.
+ * Where it shows up (components, not line numbers — those drift): every
+ * list row and group end (`lsexSegmentedShapes` / `minusSegmentShape` /
+ * `historyTileShape`), the standalone cards on `HomeScreen` (e.g. "Your
+ * device"), `MediaBrowser`'s preview tile, the
+ * `TransferSheet` panel, `AvatarPickerDialog`, `OutboxJobCard`,
+ * `ConnectivityTile`, the receive-queue rows, and the menu bubble
+ * (`LsexMenuContainerCorner`).
+ *
+ * The rule of thumb: a surface that floats ALONE and a surface that JOINS
+ * a group take the SAME corner — the group is separated by the 4dp seam
+ * ([LsexCornerSeam]), not by a different radius.
  */
 internal val LsexCornerCard = 36.dp
 
@@ -168,24 +162,26 @@ internal val LsexCornerCard = 36.dp
 internal val LsexCornerSeam = 4.dp
 
 /**
- * The fully-rounded pill a surface morphs into when SELECTED.
+ * The fully-rounded pill a SELECTABLE control morphs into when selected.
  *
- * Two surfaces share this: a standalone [DeviceCard] (animated
- * `Segment -> SelectedPill` on selection) and a bottom-nav pill
- * ([PillNavItem] at rest). Both are "selected = fully round" targets, not
- * nested surfaces, so the concentric rule does not apply — but the number
- * lives here so the two can't drift apart. Not a third tier: it is a
- * transient/selected state, never a resting surface.
+ * Only the bottom-nav / toolbar pills use it ([LsexNavToolbarItem] and
+ * `PillNavItem`) — controls whose height is a single line, where "fully
+ * round" is a real pill. A multi-line surface never takes it: a device
+ * card is avatar row + chips, so a pill radius would be about twice the
+ * height it needs and read as a runaway corner (Ernest, 2026-12-02).
+ * Selection on a card is a color change; the card keeps
+ * [LsexCornerCard]. Not a third tier: it is a transient/selected state,
+ * never a resting surface.
  */
 internal val LsexSelectedPillCorner = 50.dp
 
 /**
- * The radius of a surface nested [inset] inside one of the two big ones.
+ * The radius of a surface nested [inset] inside the big corner.
  *
  * This is the concentric rule, as arithmetic instead of eyeballing:
- * `inner + inset = outer`. A 42dp thumbnail sitting 8dp inside a 28dp row
- * (the leading-slot inset) is 20dp; a menu item sitting 4dp inside the 28dp
- * bubble is 24dp; the QR plate sitting 16dp inside a 36dp card is 20dp. Miss the inset and the two
+ * `inner + inset = outer`. A 42dp thumbnail sitting 16dp inside a 36dp row
+ * (the leading-slot inset) is 20dp; a menu item sitting 4dp inside the 36dp
+ * bubble is 32dp; the QR plate sitting 16dp inside a 36dp card is 20dp. Miss the inset and the two
  * curves cross at the corner — the outer arc runs outside the inner one and
  * the nesting stops reading as one object.
  */
@@ -193,25 +189,26 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 // The nestings this app actually has, and what each one resolves to:
 //
-//   menu bubble  28  --  4dp inset      -->  menu item       24
-//   list row     28  -- 8dp leading slot -->  42dp thumbnail  20
+//   menu bubble  36  --  4dp inset      -->  menu item       32
+//   list row     36  -- 16dp leading slot -->  42dp thumbnail  20
 //   card         36  -- 16dp padding     -->  QR plate        20
+//   device card  36  --  8dp leading slot -->  56dp avatar    28
 //
-// Everything new that sits inside one of the two tiers goes through
+// Everything new that sits inside the one tier goes through
 // [lsexInnerCorner]. If a radius has to be typed by hand, the nesting is
 // almost certainly not concentric.
 
 // Material 3 Expressive shape scale: bigger and softer than the classic
 // defaults. (The JB alpha05 Shapes constructor only takes the five classic
 // tiers; expressive components derive their emphasized shapes from these.)
-// `large` and `extraLarge` are the two tiers above — the rest are the
+// `large` and `extraLarge` are the app's own big corner — the rest are the
 // library's own small steps, used by components (chips, text fields) that
 // are not "surfaces" in this sense.
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(16.dp),
     medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(LsexCornerSegment),
+    large = RoundedCornerShape(LsexCornerCard),
     extraLarge = RoundedCornerShape(LsexCornerCard),
 )
 
@@ -252,24 +249,6 @@ private fun displayFamily(): FontFamily {
     return remember(medium, semiBold, bold, extraBold) {
         FontFamily(medium, semiBold, bold, extraBold)
     }
-}
-
-/**
- * The wordmark cut from Ernest's mockups: Google Sans Flex CONDENSED
- * (wdth 80, ROND 100, wght 600) — his branding is the same font,
- * styled differently (narrow), not the wide display cut.
- */
-@Composable
-internal fun wordmarkFamily(): FontFamily {
-    val regular = Font(Res.font.gsf_wordmark_semibold, FontWeight.SemiBold)
-    return remember { FontFamily(regular) }
-}
-
-/** The wordmark's slanted twin (same condensed cut, slnt -10) for "Ex". */
-@Composable
-internal fun wordmarkItalicFamily(): FontFamily {
-    val italic = Font(Res.font.gsf_wordmark_semibold_italic, FontWeight.SemiBold)
-    return remember { FontFamily(italic) }
 }
 
 @Composable

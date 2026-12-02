@@ -63,7 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import dev.kurokawa.localsend.expressive.theme.LsexCornerSegment
+import dev.kurokawa.localsend.expressive.theme.LsexCornerCard
 import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
 
 /**
@@ -199,22 +199,34 @@ private const val M3ESpringFastSpatialStiffness = 800f
  * The menu bubble's corner radius.
  *
  * This app's surfaces are round, and they are all round by the SAME
- * amount: [LsexCornerSegment]. The library's own menu bubble is 16dp
+ * amount: [LsexCornerCard] (36dp) — the one big corner the whole app
+ * draws with (rows, groups, cards, and now the menu bubble). The
+ * library's own menu bubble is 16dp
  * (`SegmentedMenuTokens.ContainerShape`), which reads as a small, tight
- * bubble next to a 28dp row. The bubble takes the app's large corner
+ * bubble next to a 36dp row. The bubble takes the app's large corner
  * instead, and every corner inside it is derived from this one number
  * (see [LsexMenuItemOuterCorner]).
  */
-private val LsexMenuContainerCorner = LsexCornerSegment
+private val LsexMenuContainerCorner = LsexCornerCard
 
 /**
  * The gap between the bubble and the item inside it.
  *
- * The library insets every menu item by 4dp on each side
- * (`DropdownMenuSelectableItemPadding`), so an item's corner and the
- * bubble's corner share one centre when the item's radius is the
- * bubble's radius minus this inset. That is the concentric rule:
- * inner radius + gap = outer radius. 28dp − 4dp = 24dp.
+ * The library insets every menu item by 4dp HORIZONTALLY
+ * (`DropdownMenuSelectableItemPadding`; the group's own padding is
+ * `horizontal = 0.dp`), so an item's corner and the bubble's corner
+ * share one centre when the item's radius is the bubble's radius minus
+ * this inset. That is the concentric rule:
+ * inner radius + gap = outer radius. 36dp − 4dp = 32dp.
+ *
+ * The vertical gap is the group's own 2dp (`DropdownMenuGroupVerticalPadding`)
+ * — so an item's top/bottom corners would need 36 − 2 = 34dp to be
+ * concentric vertically, which is a different number than the horizontal
+ * one. A shape has ONE radius, so the horizontal rule wins (the item's
+ * side corners are the ones that visibly meet the bubble's edge).
+ * Action menus add 2dp of vertical compensation
+ * ([ActionMenuVerticalCompensation]), which lands their vertical gap on
+ * 4dp and makes them concentric on BOTH axes.
  */
 private val LsexMenuItemInset = 4.dp
 
@@ -223,7 +235,7 @@ private val LsexMenuItemInset = 4.dp
  *
  * Concentric with the bubble (see [LsexMenuItemInset]).
  */
-private val LsexMenuItemOuterCorner = lsexInnerCorner(LsexCornerSegment, LsexMenuItemInset)
+private val LsexMenuItemOuterCorner = lsexInnerCorner(LsexMenuContainerCorner, LsexMenuItemInset)
 
 /**
  * The corner of an item that faces the NEXT item.
@@ -243,6 +255,11 @@ private val LsexMenuItemInnerCorner = 12.dp
  * that size, so action menus get 4dp instead. Selectable menus keep the
  * official 2dp — widening it there would make the pill around the
  * checked item look lost.
+ *
+ * Side effect worth knowing: 4dp is exactly the item's horizontal inset
+ * ([LsexMenuItemInset]), so an action menu's items are concentric with
+ * the bubble on BOTH axes; a selectable menu's items are concentric
+ * horizontally only (its vertical gap stays 2dp).
  */
 private val ActionMenuVerticalCompensation = 2.dp
 

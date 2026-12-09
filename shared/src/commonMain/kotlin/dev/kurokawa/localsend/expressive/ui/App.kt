@@ -1584,20 +1584,15 @@ internal fun HomeScreen(
                                     }
                                 }
                                 Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        when (connState.wifiEnabled) {
-                                            true -> "Wi-Fi is on"
-                                            false -> "Wi-Fi is off"
-                                            null -> "Wi-Fi"
-                                        },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                    Text(strings.devicesFindEachOther,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                                Text(
+                                    when (connState.wifiEnabled) {
+                                        true -> "Wi-Fi is on"
+                                        false -> "Wi-Fi is off"
+                                        null -> "Wi-Fi"
+                                    },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 LsexButton(onClick = { connectivity.toggleWifi() }) {
                                     Text(if (connState.wifiEnabled == true) "Settings" else "Turn on")
                                 }
@@ -1739,11 +1734,6 @@ internal fun HomeScreen(
                         1 -> {
                             val hotspot = connState.hotspot
                             if (hotspot == null) {
-                                Text(
-                                    strings.startHotspotNote,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     LsexButton(
                                         onClick = { connectivity.toggleHotspot() },
@@ -1801,11 +1791,6 @@ internal fun HomeScreen(
             }
         }
     }
-                                Text(
-                                    "Wi-Fi Direct connects two devices without any network. Start a group here, or join from the other device.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     LsexButton(
                                         onClick = { connectivity.toggleWifiDirect() },
@@ -3793,10 +3778,10 @@ private fun DeviceCard(
         label = "deviceSelect",
     )
     val shape = when (position) {
-        // The card's corner never changes on selection: it is a
-        // multi-line card, and the app has exactly ONE surface corner
-        // (36dp). Selection is carried by the color lerp below. (The
-        // old 36 → 50dp "pill" morph made the selected card visibly
+        // The card's corner never changes on selection: it is a single-line
+        // capsule at 36dp (half its 72dp height), and the app has exactly
+        // ONE surface corner. Selection is carried by the color lerp below.
+        // (The old 36 → 50dp "pill" morph made the selected card visibly
         // rounder than the unselected ones beside it — Ernest,
         // 2026-12-02.)
         DeviceGroupPosition.Standalone -> RoundedCornerShape(LsexCornerCard)
@@ -3830,16 +3815,14 @@ private fun DeviceCard(
             // (the SAME rule the Settings rows use: MinusLeadingChipInset
             // = 36 − 40/2). With that inset on BOTH axes the avatar's
             // circle shares the corner arc's center exactly (36, 36 from
-            // the card's top-left), so an even 8dp ring of card shows
-            // around the avatar in the corner — the two curves read as one
-            // object. The top inset is the same 8dp, not the 12dp the row
-            // would otherwise use, because the arc's center sits 36dp
-            // down, not 40dp.
+            // the card's top-left). The row measures 56 + 8 + 8 = 72dp,
+            // exactly 2 × the 36dp corner, so a standalone row's ends are
+            // true capsule caps.
             Modifier.padding(
                 start = DeviceCardAvatarInset,
                 end = 12.dp,
                 top = DeviceCardAvatarInset,
-                bottom = 12.dp,
+                bottom = DeviceCardAvatarInset,
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -3861,13 +3844,33 @@ private fun DeviceCard(
                 }
             }
             Spacer(Modifier.width(DeviceCardAvatarGap))
-            Text(
-                device.info.alias,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    device.info.alias,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // Model, IP and port as one plain supporting line, like the
+                // Settings device card. The chips added a second text line
+                // plus a row of pill outlines, which made the card taller
+                // than the capsule it is supposed to be.
+                Text(
+                    buildList {
+                        add(
+                            device.info.deviceModel
+                                ?: device.info.deviceType?.name
+                                ?: "device",
+                        )
+                        add(device.ip)
+                        add("Port ${device.info.port}")
+                    }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subdued,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             LsexIconButton(onClick = onInfo) {
                 Icon(
                     MaterialSymbols.Outlined.Info,
@@ -3886,48 +3889,6 @@ private fun DeviceCard(
                     },
                 )
             }
-        }
-        // The model / IP / port chips on their own line under the header,
-        // aligned with the name column (avatar + gap in).
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(
-                    // Aligned with the name column: the avatar's inset +
-                    // its diameter + the gap.
-                    start = DeviceCardAvatarInset + 56.dp + DeviceCardAvatarGap,
-                    end = 12.dp,
-                    bottom = 12.dp,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            DeviceInfoChip(
-                text = device.info.deviceModel ?: device.info.deviceType?.name ?: "device",
-                container = lerp(
-                    scheme.surfaceContainerHighest,
-                    scheme.onPrimary.copy(alpha = 0.22f),
-                    selectedProgress,
-                ),
-                content = content,
-            )
-            DeviceInfoChip(
-                text = device.ip,
-                container = lerp(
-                    scheme.surfaceContainerHighest,
-                    scheme.onPrimary.copy(alpha = 0.22f),
-                    selectedProgress,
-                ),
-                content = content,
-            )
-            DeviceInfoChip(
-                text = "Port ${device.info.port}",
-                container = lerp(
-                    scheme.surfaceContainerHighest,
-                    scheme.onPrimary.copy(alpha = 0.22f),
-                    selectedProgress,
-                ),
-                content = content,
-            )
         }
             }
         }
@@ -4168,9 +4129,7 @@ private val MinusGroupInnerCorner = LsexCornerSeam
 private val MinusLeadingChipDiameter = 40.dp
 
 /**
- * The avatar→text gap in [DeviceCard], kept a named constant so the first
- * info pill's leading corner can be derived from it instead of a parallel
- * magic number.
+ * The avatar→text gap in [DeviceCard].
  */
 private val DeviceCardAvatarGap = 14.dp
 
@@ -4184,30 +4143,6 @@ private val DeviceCardAvatarGap = 14.dp
  * an even 8dp ring of card shows around it in the corner.
  */
 private val DeviceCardAvatarInset = LsexCornerCard - 56.dp / 2
-
-/**
- * One metadata chip (model / IP / port) on the DeviceCard's info line — a
- * stadium label that sits under the header row, aligned with the name column.
- */
-@Composable
-private fun DeviceInfoChip(
-    text: String,
-    container: Color,
-    content: Color,
-) {
-    Surface(
-        shape = CircleShape,
-        color = container,
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = content,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            maxLines = 1,
-        )
-    }
-}
 
 /**
  * The leading inset that puts the chip's circle CONCENTRIC with the row's
@@ -5458,8 +5393,7 @@ internal fun SettingsScreen(
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
-                                                "${local.deviceModel ?: strings.thisDevice} · " +
-                                                    strings.tapAvatarToChange,
+                                                local.deviceModel ?: strings.thisDevice,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme
                                                     .onSurfaceVariant,
@@ -5728,7 +5662,7 @@ internal fun SettingsScreen(
                 },
             ) {
                 minusGroupItems(
-                        title = strings.general,
+                        title = null,
                         rows = buildList {
                             add { _, _, shape ->
                                 // Appearance, laid out like Minus's appearance
@@ -5885,7 +5819,6 @@ internal fun SettingsScreen(
                                     count = count,
                                     icon = MaterialSymbols.OutlinedFilled.Visibility,
                                     title = strings.showHiddenFilesLabel,
-                                    subtitle = strings.inFileBrowser,
                                     checked = settings.showHiddenFiles,
                                     onCheckedChange = { on ->
                                         controller.updateSettings(
@@ -5945,7 +5878,6 @@ internal fun SettingsScreen(
                                     count = count,
                                     icon = MaterialSymbols.OutlinedFilled.Animation,
                                     title = strings.animations,
-                                    subtitle = strings.splashAndMotion,
                                     checked = settings.enableAnimations,
                                     onCheckedChange = {
                                         controller.updateSettings(
@@ -5996,7 +5928,6 @@ internal fun SettingsScreen(
                                     count = count,
                                     icon = MaterialSymbols.OutlinedFilled.Tune,
                                     title = strings.advancedSettings,
-                                    subtitle = strings.advancedSectionsNote,
                                     checked = advanced,
                                     onCheckedChange = { advanced = it },
                                 )
@@ -6014,7 +5945,7 @@ internal fun SettingsScreen(
             ) {
                 if (platformDeviceType() == DeviceType.desktop) {
                 minusGroupItems(
-                        title = strings.desktop,
+                        title = null,
                         rows = listOf(
                             { index: Int, count: Int, _: RoundedCornerShape ->
                                 MinusSwitchRow(
@@ -6071,7 +6002,7 @@ internal fun SettingsScreen(
                 },
             ) {
                 minusGroupItems(
-                        title = strings.receive,
+                        title = null,
                         rows = buildList {
                             add { _, _, shape ->
                                 MinusTile(shape) {
@@ -6280,7 +6211,7 @@ internal fun SettingsScreen(
             ) {
                 if (advanced) {
                 minusGroupItems(
-                        title = strings.sending,
+                        title = null,
                         rows = listOf(
                             { index: Int, count: Int, _: RoundedCornerShape ->
                                 MinusSwitchRow(
@@ -6357,7 +6288,7 @@ internal fun SettingsScreen(
                 },
             ) {
                 minusGroupItems(
-                        title = strings.connection,
+                        title = null,
                         rows = buildList {
                             add { _, _, shape ->
                                 MinusNavRow(
@@ -6412,7 +6343,7 @@ internal fun SettingsScreen(
                 },
             ) {
                 minusGroupItems(
-                        title = strings.network,
+                        title = null,
                         rows = buildList {
                             add { index, count, _ ->
                                 MinusSwitchRow(
@@ -8297,7 +8228,7 @@ internal fun ShareScreen(
             item {
                 Column(Modifier.padding(bottom = 16.dp)) {
                     Text(
-                        "No devices yet. Both devices need the app open on the same network — or start a hotspot / Wi-Fi Direct group on the Home page.",
+                        "No devices yet. Make sure both devices are on the same network.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

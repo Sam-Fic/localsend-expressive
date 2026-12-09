@@ -31,7 +31,7 @@ LSEx 是一个**刻意做得比 Material 3 默认更大、更软、更圆**的 M
 > 2026-12-02 之前是 28dp / 36dp 两档（`LsexCornerSegment` + `LsexCornerCard`）。两档制造成了两件坏事：一是"行 vs 卡"要靠记两套数字，二是行高已经是 72dp 而行角还停在 28dp → 高度与半径脱钩，单行行根本不是胶囊。两档制在该日整体退役，`LsexCornerSegment` token 删除。
 >
 > **例外只有两个，且都不是"表面圆角"：**
-> - `LsexSelectedPillCorner` 50dp — **单行**导航/工具条药丸（瞬态）。多行卡片绝不取这个值：卡片是"头像行 + chips"两行，全圆半径约等于它需要的圆角的两倍，视觉上就是"圆角过大"（Ernest, 2026-12-02）。卡片的选中态只换色，圆角仍是 36dp。
+> - `LsexSelectedPillCorner` 50dp — **单行**导航/工具条药丸（瞬态）。多行卡片绝不取这个值：多行卡若取全圆，半径会明显大于它需要的圆角，视觉上就是"圆角过大"（Ernest, 2026-12-02）。卡片的选中态只换色，圆角仍是 36dp。
 > - 菜单项之间的 12dp 缺口（`LsexMenuItemInnerCorner`）— 那是项与项之间的软缺口，不是嵌套 inset，不参与同心公式。
 
 ### 1.2 同心公式（The concentric rule）
@@ -55,7 +55,7 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 | 菜单气泡 36dp | 4dp（菜单项 inset） | `lsexInnerCorner(36, 4)` = **32dp** |
 | 列表行 36dp | 16dp（前导槽 inset `MinusLeadingChipInset`，水平） | 42dp 缩略图 → **20dp** |
 | 卡片 36dp | 16dp（行内边距） | QR 底板 → **20dp** |
-| 设备卡 36dp | 8dp（头像槽 inset `DeviceCardAvatarInset`） | 56dp 头像 → **28dp** |
+| 设备卡 36dp | 8dp（头像槽 inset `DeviceCardAvatarInset`） | 56dp 圆形头像（同心，无内层圆角） |
 | 发送队列卡 36dp | 16dp（列内边距） | `OutboxFileRow` → **20dp** |
 
 > **水平 vs 垂直：** 缩略图这类"内容行内、垂直居中"的元素，只有水平 inset 能当参照——垂直方向它跟着行高走，没有一个半径能同时对齐两个 inset。所以公式只保证水平方向的同心，垂直方向靠居中。

@@ -140,14 +140,14 @@ fun QuickSaveConnectedGroup(
                 checked = index == selectedIndex,
                 onCheckedChange = { if (it) onSelect(index) },
                 shapes = shapes,
-                // Explicit colors: with the library defaults the
-                // unchecked segments sat one container step from the
-                // tile behind them and read as invisible on the phone
-                // (v0.10.0 verdict).
+                // Explicit colors: the tile behind this group is
+                // surfaceContainer, so the unchecked segments take
+                // surfaceContainerHighest — one step was not enough to
+                // separate them from the tile (they read flat).
                 colors = ToggleButtonDefaults.colors(
                     checkedContainerColor = MaterialTheme.colorScheme.tertiary,
                     checkedContentColor = MaterialTheme.colorScheme.onTertiary,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 modifier = Modifier.weight(1f).padding(horizontal = 1.dp),

@@ -1208,6 +1208,12 @@ private fun ConnectedChoiceGroup(
     // show only their icon — icon+label in every segment overflows a
     // phone's width and the labels clip (v0.10.0 render catch).
     compactLabels: Boolean = false,
+    // The segment fill is context-dependent: on the page (background
+    // behind) surfaceContainerHigh reads fine, but inside a dialog the
+    // container IS surfaceContainerHigh, so unchecked segments melt
+    // into it and look flat. Callers sitting on other surfaces pass a
+    // color one step away from that surface instead.
+    uncheckedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     onSelect: (Int) -> Unit,
 ) {
     // Material 3 1.13 turned ButtonGroup into a declarative scope
@@ -1231,7 +1237,7 @@ private fun ConnectedChoiceGroup(
                 colors = ToggleButtonDefaults.colors(
                     checkedContainerColor = MaterialTheme.colorScheme.tertiary,
                     checkedContentColor = MaterialTheme.colorScheme.onTertiary,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = uncheckedContainerColor,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 modifier = Modifier.weight(
@@ -1416,6 +1422,9 @@ internal fun HomeScreen(
                         ),
                         selectedIndex = mode,
                         modifier = Modifier.fillMaxWidth(),
+                        // The setup card behind is surfaceContainer — take
+                        // two steps so the unchecked pills actually show.
+                        uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     ) { index ->
                         mode = index
                         connectivity.clearMessage()
@@ -2066,6 +2075,9 @@ private fun ConnectionSettingsDialog(
                         band = listOf("auto", "2.4", "5")[index]
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    // Dialog surface is surfaceContainerHigh — keep the
+                    // unchecked segments a step lighter so they stay pills.
+                    uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 )
                 Text(
                     if (isHotspot) {
@@ -9661,7 +9673,10 @@ private fun AvatarPickerDialog(
                             color = if (selected) {
                                 MaterialTheme.colorScheme.tertiary
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
+                                // The dialog container is surfaceContainerHigh;
+                                // an unselected avatar must step away from it
+                                // (Highest sat on top of it and read flat).
+                                MaterialTheme.colorScheme.surfaceContainerLow
                             },
                             modifier = Modifier.size(52.dp),
                         ) {

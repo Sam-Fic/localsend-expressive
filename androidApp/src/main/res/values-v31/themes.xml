@@ -2,12 +2,13 @@
 <resources>
     <!-- API 31+: the full Splash style restated (a style in a
          qualified directory shadows the base one wholesale, so all
-         items repeat). No windowSplashScreenBrandingImage on purpose:
-         the splash shows only the app logo, with no wordmark below it. -->
+         items repeat). v0.13.3: no animation, and NO artwork — the
+         icon slot carries an empty drawable so the splash is only the
+         dynamic-coloured window. No windowSplashScreenBrandingImage on
+         purpose. -->
     <style name="Theme.LocalSendExpressive.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_animated</item>
-        <item name="windowSplashScreenAnimationDuration">900</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_empty</item>
         <item name="postSplashScreenTheme">@style/Theme.LocalSendExpressive</item>
     </style>
 </resources>

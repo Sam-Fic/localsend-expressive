@@ -207,7 +207,11 @@ class CertManager {
         }
     }
 
-    private val provider = BouncyCastleProvider()
+    // BouncyCastleProvider's constructor populates a ~600-entry algorithm
+    // table. Instantiating it eagerly put that on the app's main-thread
+    // startup path (CertManager is built with the engine); the provider is
+    // only ever used by ensure(), which now runs on a background thread.
+    private val provider by lazy { BouncyCastleProvider() }
 
     lateinit var keyStore: KeyStore
         private set

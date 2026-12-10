@@ -72,7 +72,14 @@ class LocalSendService : LocalSendController {
         _openTransfersSignal.value += 1
     }
 
-    private val _localDevice = MutableStateFlow(buildLocal())
+    // v0.13.2 STARTUP PASS: the CONSTRUCTOR must stay cheap — it runs on
+    // the main thread during Activity.onCreate. Two things used to make it
+    // expensive: buildLocal() opened (or generated!) the TLS identity, and
+    // loadHistory() read + parsed history.json. Both are now deferred to
+    // start(), which the UI runs on Dispatchers.Default.
+    private val _localDevice = MutableStateFlow(
+        buildLocal(loadCertificate = false),
+    )
     override val localDevice: StateFlow<LocalDevice> = _localDevice
 
     private val _devices = MutableStateFlow<List<DiscoveredDevice>>(emptyList())
@@ -100,7 +107,8 @@ class LocalSendService : LocalSendController {
     private val _sendState = MutableStateFlow<SendState?>(null)
     override val sendState: StateFlow<SendState?> = _sendState
 
-    private val _history = MutableStateFlow(store.loadHistory())
+    /** History is loaded by [start] (background); empty until then. */
+    private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())
     override val history: StateFlow<List<HistoryEntry>> = _history
 
     private val _scanning = MutableStateFlow(false)
@@ -203,6 +211,14 @@ class LocalSendService : LocalSendController {
         startNetworking()
         // Resume any job that was mid-send when the app last died.
         pump()
+        // History is a persisted UI list nobody needs before the first frame;
+        // parse it here (background thread) rather than in the constructor.
+        // A transfer that completes in the meantime is merged, not lost.
+        runCatching { store.loadHistory() }.getOrNull()?.let { loaded ->
+            if (loaded.isNotEmpty()) {
+                _history.value = (loaded + _history.value).distinct().take(200)
+            }
+        }
     }
 
     override fun stop() {
@@ -345,11 +361,19 @@ class LocalSendService : LocalSendController {
         startNetworking()
     }
 
-    private fun buildLocal(): LocalDevice {
+    private fun buildLocal(loadCertificate: Boolean = true): LocalDevice {
         val s = _settings.value
+        // The TLS identity is the expensive half of this (PKCS12 load, SAN
+        // check against the live interfaces, and an RSA keypair on first
+        // run). Callers on the main thread pass `false` and get a
+        // certificate-free placeholder; start() rebuilds it properly.
         val fingerprint = if (s.https) {
-            certManager.ensure()
-            certManager.fingerprint
+            if (loadCertificate) {
+                certManager.ensure()
+                certManager.fingerprint
+            } else {
+                s.httpFingerprint
+            }
         } else {
             s.httpFingerprint.ifEmpty { generateRandomFingerprint() }
         }

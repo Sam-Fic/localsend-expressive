@@ -1,19 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App theme the Compose UI runs under (splash hands over to this). -->
-    <style name="Theme.LocalSendExpressive" parent="android:Theme.Material.NoActionBar" />
+    <!-- App theme the Compose UI runs under (splash hands over to this).
+         windowBackground = the splash colour so there is no white flash
+         between the splash tearing down and Compose drawing its first
+         frame (the app paints edge-to-edge on top of it). -->
+    <style name="Theme.LocalSendExpressive" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
 
     <!-- THE splash: core-splashscreen, ONE splash on Android.
-         v0.12.0 (Ernest): the icon is the current app logo (the
-         gradient radar mark) and it spins + bounces in; before that
-         it was the v0.8.0 arrows mark with a scale settle. Colors:
-         static light/dark below API 31; on API 31+ the background
-         follows the system dynamic palette (values-v31), keeping
-         the dynamic theme colors Ernest asked for. -->
+         v0.13.2 (user request): the animation is GONE — no animated-icon
+         vector (that was a 900 ms spin + bounce), no animation duration,
+         and MainActivity tears the splash window down in one cut instead
+         of playing the system exit transition.
+         v0.13.3: the artwork is gone too. The icon slot points at an
+         EMPTY drawable, so the splash is nothing but the theme-coloured
+         window — leaving the item out is NOT equivalent (Android 12+
+         would fall back to the launcher icon). Colors: static light/dark
+         below API 31; on API 31+ the background follows the system
+         dynamic palette (values-v31). -->
     <style name="Theme.LocalSendExpressive.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_animated</item>
-        <item name="windowSplashScreenAnimationDuration">900</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_empty</item>
         <item name="postSplashScreenTheme">@style/Theme.LocalSendExpressive</item>
     </style>
 </resources>

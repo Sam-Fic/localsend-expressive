@@ -2,8 +2,7 @@ package dev.kurokawa.localsend.expressive
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -23,14 +22,15 @@ class MainActivity : ComponentActivity() {
         ) { grants -> PermissionGate.onResult(grants) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // ONE splash (v0.6.0): the system splash, held until the app's
-        // first real frame is composed — no second in-app splash on top.
-        var ready = false
+        // v0.13.2/0.13.3: the splash is a PLAIN theme-coloured window — no
+        // artwork, no animation (see themes.xml: the icon slot carries an
+        // empty drawable) — and it is not held back to wait for the engine:
+        // the system dismisses it as soon as the first real frame is drawn.
+        // `view.remove()` inside the exit listener also kills the system's
+        // own exit transition, so the app appears in one cut.
         val splash = installSplashScreen()
-        splash.setKeepOnScreenCondition { !ready }
+        splash.setOnExitAnimationListener { view -> view.remove() }
         super.onCreate(savedInstanceState)
-        // Insurance: never trap the user on the splash.
-        Handler(Looper.getMainLooper()).postDelayed({ ready = true }, 5_000)
         // Edge-to-edge: the floating nav pill floats over the content;
         // nothing paints a strip behind it. No scrims (see
         // enableLsexEdgeToEdge) — the app's own surface shows through,
@@ -42,20 +42,30 @@ class MainActivity : ComponentActivity() {
         // Share intents live in ShareActivity since v0.10.0.
         // Persistent receive service + notification + wakelock (the
         // official app runs the same way; v0.3.0 had none of this).
-        LsexForegroundService.start(applicationContext)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
         val service = Engine.service
         handleOpenTransfers(intent)
         // The notification's Stop action lands here: shut the transfer
         // engine down together with the foreground service.
         LsexForegroundService.onStopRequested = { service.stop() }
         setContent {
-            AppRoot(service, onReady = { ready = true })
+            AppRoot(service)
+        }
+        // Everything below runs AFTER the first frame is on screen, so none
+        // of it can delay the launch: the foreground service costs a
+        // notification build + a startForeground() binder round trip, and
+        // the POST_NOTIFICATIONS prompt used to pop up over the splash.
+        Choreographer.getInstance().postFrameCallback {
+            LsexForegroundService.start(applicationContext)
+            requestNotificationPermission()
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 

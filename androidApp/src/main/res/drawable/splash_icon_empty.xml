@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deliberately EMPTY splash icon (v0.13.3, user request: show nothing).
+     Android 12+ always draws a splash window, and if
+     `windowSplashScreenAnimatedIcon` is absent the system falls back to
+     the app's LAUNCHER icon — i.e. "no item" does not mean "nothing".
+     A fully transparent drawable is the only way to keep the splash a
+     plain theme-coloured window with no artwork at all. It is still
+     referenced from Theme.LocalSendExpressive.Splash (see themes.xml),
+     so do not delete it as "unused". -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+</shape>

@@ -4111,6 +4111,27 @@ private val MinusLeadingChipInset = LsexCornerCard - MinusLeadingChipDiameter / 
 private val ThumbnailCorner = lsexInnerCorner(LsexCornerCard, MinusLeadingChipInset)
 
 /**
+ * Content padding for a card whose bottom edge holds a Material button or
+ * icon button — the case where the card's 36dp corner and the button's pill
+ * corner have to share an arc center (Ernest, 2026-12-10, Receive →
+ * "目标文件夹": the bottom-left pill did not follow the card's corner).
+ *
+ * Only the VISIBLE inset counts, and a Material button keeps a 48dp touch
+ * target around its 40dp container: the library's `Surface` inflates the
+ * layout by 4dp on every side and centres the visual. A card therefore
+ * needs 4dp LESS vertical layout padding than horizontal for the eye to
+ * read the same 16dp on every side:
+ *
+ *     visible inset = 12 (layout) + 4 (touch ring) = 16dp
+ *
+ * and `16 + 20` (the pill's radius) = 36 = [LsexCornerCard], so the nested
+ * pill is concentric with the card's corner. With a plain 16dp all round
+ * the bottom gap read 20dp while the side gap read 16dp — concentric on X
+ * only.
+ */
+private val MinusCardButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+
+/**
  * The shape of ONE segment of a Minus group.
  *
  * A group is a stack of tiles: the tiles at the group's ends round at
@@ -5482,7 +5503,13 @@ internal fun SettingsScreen(
                                 add { _, _, shape ->
                                     MinusTile(shape) {
                                         Row(
-                                            Modifier.padding(16.dp),
+                                            // The trailing button sits on the
+                                            // card's bottom corner: compensate
+                                            // its 48dp touch ring (see
+                                            // MinusCardButtonPadding) so the
+                                            // pill is concentric with the
+                                            // 36dp corner.
+                                            Modifier.padding(MinusCardButtonPadding),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             MinusLeadingIcon(
@@ -6072,7 +6099,11 @@ internal fun SettingsScreen(
                             add { _, _, shape ->
                                 MinusTile(shape) {
                                     Column(
-                                        Modifier.padding(16.dp),
+                                        // Buttons sit on the card's bottom
+                                        // corner: compensate their 48dp touch
+                                        // ring so the visible inset is 16dp
+                                        // (see MinusCardButtonPadding).
+                                        Modifier.padding(MinusCardButtonPadding),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(strings.destinationFolder,
@@ -6402,7 +6433,12 @@ internal fun SettingsScreen(
                                 add { _, _, shape ->
                                     MinusTile(shape) {
                                         Column(
-                                            Modifier.padding(16.dp),
+                                            // The save button ends the group,
+                                            // so it sits on the card's 36dp
+                                            // bottom corner: compensate its
+                                            // 48dp touch ring (see
+                                            // MinusCardButtonPadding).
+                                            Modifier.padding(MinusCardButtonPadding),
                                             verticalArrangement =
                                                 Arrangement.spacedBy(10.dp),
                                         ) {
@@ -7231,7 +7267,10 @@ private fun OutboxJobCard(
         ),
     ) {
         Column(
-            Modifier.padding(16.dp),
+            // The action row closes the card on its 36dp bottom corner:
+            // compensate the buttons' 48dp touch ring (see
+            // MinusCardButtonPadding) so the visible inset stays 16dp.
+            Modifier.padding(MinusCardButtonPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -8979,7 +9018,13 @@ fun TransferSheet(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            // The cancel/dismiss button closes the card on its
+                            // 36dp bottom corner: compensate the 48dp touch
+                            // ring (see MinusCardButtonPadding).
+                            Modifier.padding(MinusCardButtonPadding),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Text(
                                 strings.textTo.fill(textSend.target.info.alias),
                                 style = MaterialTheme.typography.titleMedium,

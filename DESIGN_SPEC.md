@@ -60,6 +60,8 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 
 > **水平 vs 垂直：** 缩略图这类"内容行内、垂直居中"的元素，只有水平 inset 能当参照——垂直方向它跟着行高走，没有一个半径能同时对齐两个 inset。所以公式只保证水平方向的同心，垂直方向靠居中。
 
+> **可见 inset 才算 inset（48dp 触摸靶）：** Material 按钮把 40dp 的外观包在 48dp 触摸靶里（每边 4dp 不可见，库内 `minimumInteractiveComponentSize` 居中），所以卡片里放按钮时，**布局 inset 要比视觉 inset 小 4dp**。`MinusCardButtonPadding` = 水平 16dp / 垂直 12dp → 四边可见 inset 都是 16dp，且 `16 + 20`（药丸半径）= 36，按钮与卡片角同心。整卡沿用 16dp 会让底部视觉留白 20dp、只有水平轴同心（2026-12-10 修：接收 → 目标文件夹）。同理，卡片角落里的 icon button 用 12dp 布局 inset（`DeviceCard` 的 `end = 12.dp`）。
+
 > **纪律：** 任何新放进这个 tier 里的东西，圆角都走 `lsexInnerCorner`。**如果一个半径必须手敲数字，那这个嵌套几乎肯定不同心。**
 
 ### 1.3 同心设计的两种手法

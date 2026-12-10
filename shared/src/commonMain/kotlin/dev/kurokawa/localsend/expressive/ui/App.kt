@@ -92,11 +92,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.VerticalFloatingToolbar
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -233,7 +235,6 @@ import dev.kurokawa.localsend.expressive.platform.hotspotConfigEditable
 import dev.kurokawa.localsend.expressive.theme.DarkScheme
 import dev.kurokawa.localsend.expressive.theme.LsexCornerCard
 import dev.kurokawa.localsend.expressive.theme.LsexCornerSeam
-import dev.kurokawa.localsend.expressive.theme.LsexSelectedPillCorner
 import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
 import dev.kurokawa.localsend.expressive.theme.LightScheme
 import dev.kurokawa.localsend.expressive.theme.MinusColorSchemeIds
@@ -740,13 +741,12 @@ internal fun AppScaffold(
                             showTransfers = true
                         },
                     )
-                    // The improvised navbar (Ernest, 2026-11-15 —
-                    // UDYAT's design, replacing the
-                    // ShortNavigationBar): the official
-                    // HorizontalFloatingToolbar, Google Photos style —
-                    // the selected destination is a pill carrying its
-                    // filled icon + Medium label; the others are
-                    // plain Regular labels.
+                    // The official MD3 Expressive navbar, straight from
+                    // the Material 3 samples (NavigationBarSamples.kt):
+                    // ShortNavigationBar + ShortNavigationBarItem, the
+                    // selected destination carrying its filled icon
+                    // inside the animated indicator, the others
+                    // outlined. No hand-rolled item layout.
                     //
                     // It collapses while a Settings subpage is open
                     // (Ernest, 2026-11-18): a subpage owns the whole
@@ -1028,96 +1028,10 @@ private fun PillNavItem(
 }
 
 /**
- * One destination inside the improvised navbar (UDYAT's item,
- * Ernest 2026-11-15): the selected destination is a pill segment
- * carrying its filled icon + label; the others are plain labels,
- * exactly like Google Photos.
- *
- * The pill CHOP fix (Ernest's v0.12.1 / UDYAT -7 verdict: "while
- * the selected pill transitions between sections it chops part of
- * the pill mid-animation"). Root cause: the old item swapped its
- * whole content structure on selection (pill Box vs plain Text)
- * inside an animateContentSize box CLIPPED to a pill — the
- * incoming content was laid out at its FINAL width from frame
- * zero while the box was still animating, so the clip sliced the
- * pill (and the label's tail) at the box's intermediate width;
- * the outgoing pill's background also popped off instantly while
- * its width was still animating down. The cure: ONE layout in
- * both states, no animateContentSize, no structural swap — a
- * single fraction (0 = unselected, 1 = selected) drives the
- * label's start padding (12 → 44, opening the icon slot), the
- * pill colour's alpha, the label colour and the overlaid icon's
- * alpha. The box wraps its content exactly at every frame, so
- * there is never anything to chop.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun LsexNavToolbarItem(
-    selected: Boolean,
-    selectedIcon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val fraction by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        // A selection cross-fade is an "effects" motion: the official
-        // effects spec is critically damped, so the pill fades in
-        // without the slight overshoot a hand-picked spring would add.
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "navItemSelectedFraction",
-    )
-    val f = fraction.coerceIn(0f, 1f)
-    // Tertiary family (Ernest, 2026-12-02): the selected pill sits on
-    // the tertiaryContainer bar, so it fills with the full `tertiary`
-    // (the same 40↔90 pairing a selected chip uses) instead of
-    // secondaryContainer, which previously stood on a neutral surface.
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(LsexSelectedPillCorner))
-            .background(
-                scheme.tertiary.copy(alpha = f),
-                RoundedCornerShape(LsexSelectedPillCorner),
-            )
-            .clickable(onClick = onClick),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (f >= 0.5f) {
-                FontWeight.Medium
-            } else {
-                FontWeight.Normal
-            },
-            color = lerp(scheme.onTertiaryContainer, scheme.onTertiary, f),
-            maxLines = 1,
-            modifier = Modifier.padding(
-                start = lerp(12.dp, 44.dp, f),
-                end = 12.dp,
-                top = 10.dp,
-                bottom = 10.dp,
-            ),
-        )
-        if (f > 0.01f) {
-            Box(
-                Modifier.align(Alignment.CenterStart).padding(start = 16.dp),
-            ) {
-                Icon(
-                    selectedIcon,
-                    contentDescription = null,
-                    tint = scheme.onTertiary.copy(alpha = f),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * The improvised navbar, portrait (Ernest, 2026-11-15 — UDYAT's
- * design): the OFFICIAL MD3 Expressive HorizontalFloatingToolbar,
- * Google Photos style. The 4dp end spacers keep the selected pill's
- * breathing room at the bar's ends equal to its y-axis gaps.
+ * The navbar, portrait: the OFFICIAL MD3 Expressive
+ * [ShortNavigationBar] from the Material 3 samples
+ * (NavigationBarSamples.kt), kept in the app's tertiary family so it
+ * still reads with the rest of the selection UI.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1129,44 +1043,74 @@ private fun LsexFloatingNavBar(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    HorizontalFloatingToolbar(
-        expanded = true,
-        // Tertiary family (Ernest, 2026-12-02): the bar's fill moved
-        // from the neutral `surfaceContainer` to `tertiaryContainer`,
-        // so the whole pill reads in the tertiary series.
-        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-            toolbarContainerColor = scheme.tertiaryContainer,
-            toolbarContentColor = scheme.onTertiaryContainer,
-        ),
-        // M3 Expressive lifts surfaces with tonal color, not drop shadows —
-        // the library's default is already Level0 (a flat pill; the Level3
-        // token is still a TODO upstream). Pin it explicitly on both states
-        // so the TalkBack force-collapse doesn't pop a shadow mid-state;
-        // the tertiaryContainer fill separates it from the page.
-        expandedShadowElevation = 0.dp,
-        collapsedShadowElevation = 0.dp,
-        modifier = modifier,
+    // One NavigationItemColors for all three destinations: the bar sits
+    // on tertiaryContainer, and the selected indicator fills with the
+    // full `tertiary` — the same 40↔90 pairing the rest of the app's
+    // selection UI uses.
+    val itemColors = ShortNavigationBarItemDefaults.colors(
+        selectedIconColor = scheme.onTertiary,
+        selectedTextColorTopIconPosition = scheme.onTertiary,
+        selectedIndicatorColor = scheme.tertiary,
+        unselectedIconColor = scheme.onTertiaryContainer,
+        unselectedTextColor = scheme.onTertiaryContainer,
+    )
+    ShortNavigationBar(
+        // The 36dp surface corner keeps the floating-pill footprint;
+        // the phone host already applies navigationBarsPadding + 12dp,
+        // so the bar itself must not consume insets again.
+        modifier = modifier.clip(RoundedCornerShape(LsexCornerCard)),
+        containerColor = scheme.tertiaryContainer,
+        contentColor = scheme.onTertiaryContainer,
+        windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
-        Spacer(Modifier.width(4.dp))
-        LsexNavToolbarItem(
+        ShortNavigationBarItem(
             selected = tab == MainTab.Home,
-            selectedIcon = MaterialSymbols.OutlinedFilled.Home,
-            label = "Home",
             onClick = { onSelect(MainTab.Home) },
+            icon = {
+                Icon(
+                    if (tab == MainTab.Home) {
+                        MaterialSymbols.OutlinedFilled.Home
+                    } else {
+                        MaterialSymbols.Outlined.Home
+                    },
+                    contentDescription = null,
+                )
+            },
+            label = { Text("Home") },
+            colors = itemColors,
         )
-        LsexNavToolbarItem(
+        ShortNavigationBarItem(
             selected = tab == MainTab.Share,
-            selectedIcon = MaterialSymbols.OutlinedFilled.Compare_arrows,
-            label = sendLabel,
             onClick = { onSelect(MainTab.Share) },
+            icon = {
+                Icon(
+                    if (tab == MainTab.Share) {
+                        MaterialSymbols.OutlinedFilled.Compare_arrows
+                    } else {
+                        MaterialSymbols.Outlined.Compare_arrows
+                    },
+                    contentDescription = null,
+                )
+            },
+            label = { Text(sendLabel) },
+            colors = itemColors,
         )
-        LsexNavToolbarItem(
+        ShortNavigationBarItem(
             selected = tab == MainTab.Settings,
-            selectedIcon = MaterialSymbols.OutlinedFilled.Settings,
-            label = settingsLabel,
             onClick = { onSelect(MainTab.Settings) },
+            icon = {
+                Icon(
+                    if (tab == MainTab.Settings) {
+                        MaterialSymbols.OutlinedFilled.Settings
+                    } else {
+                        MaterialSymbols.Outlined.Settings
+                    },
+                    contentDescription = null,
+                )
+            },
+            label = { Text(settingsLabel) },
+            colors = itemColors,
         )
-        Spacer(Modifier.width(4.dp))
     }
 }
 

@@ -140,6 +140,7 @@ GroupLast              → 上角 4dp，下角 36dp
 ### 3.2 色彩使用纪律
 
 - **一切颜色从 `MaterialTheme.colorScheme` 取**，不硬编码 hex。UI 表面色（背景、前景、图标、分割线、进度）一律走 token。
+- **颜色角色分工（2026-12-09）：** `primary` 只负责品牌与主操作（wordmark、发送/接受等按钮）；**选中态、导航、分组标题、行前导图标、星标、成功勾选**统一走 `tertiary` / `tertiaryContainer` 家族，让导航、设备选中、设置图标和分组标题读成同一套强调色。`secondary` 只作中性辅助（如速率徽章）。
 - Monochrome scheme 是真中性、手工校验过对比度的——任何地方都不能产生"黑底黑字"。
 - **动态颜色过渡**（非选中态，如滚动带、scrim 淡入）也走 §3.3 的 float 进度 + lerp；`animateColorAsState` 同样是陷阱（见下）。
 - **裸色的白名单**——只有这三种场景允许 `Color.White`/`Color.Black`/`Color(0xFF…)`，其余一律违规：
@@ -243,6 +244,7 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
   - 消失（下移出）：`LsexEmphasizedAccelerateEasing = CubicBezier(0.3, 0, 0.8, 0.15)`（Emphasized Accelerate）——起步缓、迅速离场。
   - 时长统一 M3e `DurationMedium1 = 250ms`；纯位移，**不带透明度变化**（见 `App.kt` 的 `LsexNavAppearDurationMs` 与 TabBar `AnimatedVisibility`）。
 - 状态颜色过渡统一 `tween(250)`（见 §3.3）。
+- **启动不播动画、也不显示任何图形（2026-12-10，用户定案）**：开屏 = 一块主题底色，**什么都不画**。Android 系统的 splash 窗口无法关闭（12+ 强制存在），所以：`windowSplashScreenAnimatedIcon` 指向**空 drawable** `@drawable/splash_icon_empty`（删掉这条 item 不等于空白——系统会回退到 App 桌面图标），`windowSplashScreenAnimationDuration` 已删，`MainActivity` 用 `setOnExitAnimationListener { it.remove() }` 一刀切掉系统退场过渡；Compose 侧的 `SplashOverlay` 已整段删除（桌面端同样不播）。**别再加回任何形式的启动动画/静态 logo/"splash 停留等引擎"**——引擎 `start()` 已挪到 `Dispatchers.Default`，启动画面在第一帧绘出时即消失。
 
 > **选中态：** 颜色过渡由单一 float 进度 + lerp 驱动（见 §3.3）。**形状不跟着变**——圆角始终是 36dp，只有颜色/内容色在变；凡是靠"选中就变圆"的手法（旧的 DeviceCard 36→50dp 药丸）都已退役，它会让选中的卡比旁边的卡明显更圆。
 

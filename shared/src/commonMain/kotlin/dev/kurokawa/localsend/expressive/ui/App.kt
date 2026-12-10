@@ -4,7 +4,6 @@ import com.composables.icons.materialsymbols.outlined.*
 import com.composables.icons.materialsymbols.outlinedfilled.*
 
 import androidx.compose.ui.draw.alpha
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -19,7 +18,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -102,6 +100,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -245,7 +244,6 @@ import dev.kurokawa.localsend.expressive.theme.LocalSendExpressiveTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -324,16 +322,24 @@ internal enum class MainTab { Home, Share, Settings }
 
 // ── UI strings (language setting: system / English / Español) ──────────────
 
-// ── Root + splash ──────────────────────────────────────────────────────────
+// ── Root ───────────────────────────────────────────────────────────────────
 
 @Composable
-fun AppRoot(controller: LocalSendController, onReady: () -> Unit = {}) {
+fun AppRoot(controller: LocalSendController) {
     // v0.8.0 REGRESSION FIX: the v0.6.0 rewrite of this root dropped the
     // start() call entirely — nothing ever started the receive server,
     // multicast discovery or the multicast lock, so the app discovered
     // nobody and nobody discovered it, on Android and desktop alike.
     // start() is idempotent; the engine lives for the app's lifetime.
-    LaunchedEffect(controller) { controller.start() }
+    //
+    // v0.13.2 STARTUP PASS: start() runs OFF the main thread. It touches
+    // disk (settings / outbox), opens the TLS identity (an RSA keypair on
+    // first launch) and binds the receive socket — doing that inside a
+    // composition effect blocked the FIRST FRAME on Android, which kept
+    // the splash on screen for as long as the engine took to come up.
+    LaunchedEffect(controller) {
+        withContext(Dispatchers.Default) { controller.start() }
+    }
     val settings by controller.settings.collectAsState()
     // The back-event source has to sit ABOVE every NavDisplay: MiUIX looks
     // its dispatcher up in the composition, and without one the back handler
@@ -341,7 +347,6 @@ fun AppRoot(controller: LocalSendController, onReady: () -> Unit = {}) {
     LsexNavigationEventHost {
         LocalSendExpressiveTheme(settings) {
             CompositionLocalProvider(LocalStrings provides stringsFor(settings.language)) {
-                var showSplash by rememberSaveable { mutableStateOf(true) }
                 // The startup tab is read ONCE from the persisted setting.
                 // `initialTab` seeds a rememberSaveable in AppScaffold, so a
                 // rotation / process restore keeps wherever the user was —
@@ -350,17 +355,11 @@ fun AppRoot(controller: LocalSendController, onReady: () -> Unit = {}) {
                     "send" -> MainTab.Share
                     else -> MainTab.Home
                 }
+                // NO in-app splash (v0.13.2, user request): the animated
+                // overlay — previously desktop-only — is gone everywhere,
+                // together with the Android system splash animation. The
+                // app shows its first real frame immediately.
                 AppScaffold(controller, settings, initialTab = startupTab)
-                // ONE splash per platform (v0.10.0, Ernest's verdict on
-                // the v0.9.0 double splash): Android shows ONLY its system
-                // splash (animated icon, dynamic-colored since v0.10.0) —
-                // the Compose overlay is desktop-only, where there is no
-                // system splash. v0.8.0 behaved exactly like this and he
-                // liked that splash.
-                if (showSplash && settings.enableAnimations && !platformHasSystemSplash()) {
-                    SplashOverlay { showSplash = false }
-                }
-                LaunchedEffect(Unit) { onReady() }
             }
         }
     }
@@ -393,73 +392,6 @@ internal fun LsexWordmark(modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.headlineSmall,
         modifier = modifier,
     )
-}
-
-/**
- * The in-app splash (desktop; Android's ONE splash is the system one
- * with the same artwork and motion). v0.12.0 rework (Ernest): the old
- * flying-arrows artwork is gone — the splash is the CURRENT app logo,
- * the gradient radar mark, spinning one full turn while it bounces
- * in on springs, over the theme's surface color so the dynamic /
- * chosen theme colors carry the whole splash. Hardened: the completion
- * callback fires from a finally block, so no animation failure can trap
- * the user here.
- *
- * The two spring constants below are a DELIBERATE exception to the
- * "animation timing comes from the official motion scheme" rule: the
- * logo's bounce-in is brand motion, not a state transition, and the
- * two damping ratios (0.55 spin / 0.42 scale) were tuned to the
- * artwork. Do not swap them for `motionScheme.defaultSpatialSpec()`
- * without checking the splash against the reference video.
- */
-@Composable
-internal fun SplashOverlay(onDone: () -> Unit) {
-    val rotation = remember { Animatable(0f) }
-    val scale = remember { Animatable(0.45f) }
-    val fade = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        try {
-            coroutineScope {
-                launch {
-                    rotation.animateTo(
-                        360f,
-                        spring(
-                            dampingRatio = 0.55f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    )
-                }
-                launch {
-                    scale.animateTo(
-                        1f,
-                        spring(
-                            dampingRatio = 0.42f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    )
-                }
-                launch { fade.animateTo(1f, tween(350)) }
-            }
-            delay(300)
-        } finally {
-            onDone()
-        }
-    }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Box(Modifier.fillMaxSize()) {
-            AppLogo(
-                Modifier
-                    .align(Alignment.Center)
-                    .size(156.dp)
-                    .graphicsLayer {
-                        rotationZ = rotation.value
-                        scaleX = scale.value
-                        scaleY = scale.value
-                        alpha = fade.value
-                    },
-            )
-        }
-    }
 }
 
 /** MD3's emphasized easing, cubic-bezier(0.2, 0, 0, 1). */
@@ -1050,7 +982,7 @@ private fun PillNavItem(
     // never lit up when its tab became the selected one.
     val indicator = lerp(
         Color.Transparent,
-        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer,
         fill,
     )
     Column(
@@ -1077,7 +1009,7 @@ private fun PillNavItem(
                 Icon(
                     selectedIcon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.size(24.dp).alpha(fill),
                 )
             }
@@ -1243,7 +1175,7 @@ private fun LsexFloatingNavBar(
  * 2026-11-15 — UDYAT's design): the same floating toolbar stood
  * upright (VerticalFloatingToolbar), but ICONS ONLY — no labels, so
  * the rail stays slim — and the selected icon sits in a CIRCLE of
- * secondaryContainer instead of a pill segment.
+ * tertiaryContainer instead of a pill segment.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1276,13 +1208,15 @@ private fun LsexSideNavBar(
         )
         for ((target, icon, selectedIcon) in items) {
             val selected = tab == target
-            val circle by animateColorAsState(
-                targetValue = if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    Color.Transparent
-                },
+            val selection by animateFloatAsState(
+                targetValue = if (selected) 1f else 0f,
+                animationSpec = tween(250),
                 label = "sideNavCircle",
+            )
+            val circle = lerp(
+                Color.Transparent,
+                MaterialTheme.colorScheme.tertiaryContainer,
+                selection,
             )
             Box(
                 Modifier.size(48.dp)
@@ -1295,7 +1229,7 @@ private fun LsexSideNavBar(
                     if (selected) selectedIcon else icon,
                     contentDescription = null,
                     tint = if (selected) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
+                        MaterialTheme.colorScheme.onTertiaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -1351,8 +1285,8 @@ private fun ConnectedChoiceGroup(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 colors = ToggleButtonDefaults.colors(
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedContainerColor = MaterialTheme.colorScheme.tertiary,
+                    checkedContentColor = MaterialTheme.colorScheme.onTertiary,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
@@ -1572,14 +1506,14 @@ internal fun HomeScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
                                     modifier = Modifier.size(40.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             MaterialSymbols.Outlined.Wifi,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
                                         )
                                     }
                                 }
@@ -1707,7 +1641,7 @@ internal fun HomeScreen(
                                         if (network.connected) {
                                             Text(strings.connected,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = MaterialTheme.colorScheme.tertiary,
                                             )
                                         } else {
                                             LsexButton(onClick = {
@@ -2870,12 +2804,12 @@ private fun MediaBrowser(
                                     Modifier
                                         .fillMaxSize()
                                         .background(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f),
                                         ),
                                 )
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(6.dp)
@@ -2884,7 +2818,7 @@ private fun MediaBrowser(
                                     Icon(
                                         MaterialSymbols.Outlined.Check,
                                         contentDescription = strings.selected,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        tint = MaterialTheme.colorScheme.onTertiary,
                                         modifier = Modifier.padding(3.dp),
                                     )
                                 }
@@ -3286,7 +3220,7 @@ private fun FileBrowser(
                                     Icon(
                                         MaterialSymbols.Outlined.Folder,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = MaterialTheme.colorScheme.tertiary,
                                         modifier = Modifier.size(40.dp).padding(6.dp),
                                     )
                                 } else if (
@@ -3297,7 +3231,7 @@ private fun FileBrowser(
                                     Icon(
                                         MaterialSymbols.Outlined.Apk_document,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = MaterialTheme.colorScheme.tertiary,
                                         modifier = Modifier.size(40.dp).padding(6.dp),
                                     )
                                 } else {
@@ -3372,7 +3306,7 @@ private fun GrantAccessCard(
         Icon(
             icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.tertiary,
             modifier = Modifier.size(44.dp),
         )
         Spacer(Modifier.height(12.dp))
@@ -3529,8 +3463,8 @@ private fun StagedItemCard(
                 // Open — the door glyph from the mockup (v0.11.0: this
                 // is its own action again, distinct from Edit).
                 SwipeActionButton(
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    container = MaterialTheme.colorScheme.tertiaryContainer,
+                    content = MaterialTheme.colorScheme.onTertiaryContainer,
                     icon = MaterialSymbols.Outlined.Logout,
                     description = "Open",
                 ) {
@@ -3538,8 +3472,8 @@ private fun StagedItemCard(
                     onOpen()
                 }
                 SwipeActionButton(
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    container = MaterialTheme.colorScheme.tertiaryContainer,
+                    content = MaterialTheme.colorScheme.onTertiaryContainer,
                     icon = MaterialSymbols.Outlined.Edit,
                     description = "Rename / edit",
                 ) {
@@ -3600,7 +3534,7 @@ private fun StagedItemRow(
         leading = {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+                color = MaterialTheme.colorScheme.tertiaryContainer,
                 modifier = Modifier.size(40.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -3616,7 +3550,7 @@ private fun StagedItemRow(
                             is StagedItem.TextItem -> MaterialSymbols.Outlined.Chat
                         },
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -3746,8 +3680,8 @@ private enum class DeviceGroupPosition {
  * Device row, Ernest's mockup anatomy: unselected = pale card with a
  * primary avatar circle; selected = the whole card turns saturated
  * (background color AND content color change — no check icon, no shape
- * morph: the card keeps the 36dp surface corner), with platform + IP
- * chips and info / favorite actions.
+ * morph: the card keeps the 36dp surface corner), with a plain
+ * platform / IP / port info line and info / favorite actions.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -3769,7 +3703,7 @@ private fun DeviceCard(
     // on the wrong side of the transition. The previous per-property
     // `animateValueAsState` (compose 1.13.0-alpha01) never updates after
     // its first composition: the card's container froze on the unselected
-    // color while the content snapped to the selected palette — onPrimary
+    // color while the content snapped to the selected palette — onTertiary
     // on surfaceContainer, i.e. the "selected but unselected colors" mess.
     // Shape is not animated: the card always keeps its resting corner.
     val selectedProgress by animateFloatAsState(
@@ -3789,11 +3723,11 @@ private fun DeviceCard(
         DeviceGroupPosition.GroupMiddle -> minusSegmentShape(first = false, last = false)
         DeviceGroupPosition.GroupLast -> minusSegmentShape(first = false, last = true)
     }
-    val container = lerp(scheme.surfaceContainer, scheme.primary, selectedProgress)
-    val content = lerp(scheme.onSurface, scheme.onPrimary, selectedProgress)
+    val container = lerp(scheme.surfaceContainer, scheme.tertiary, selectedProgress)
+    val content = lerp(scheme.onSurface, scheme.onTertiary, selectedProgress)
     val subdued = lerp(
         scheme.onSurfaceVariant,
-        scheme.onPrimary.copy(alpha = 0.85f),
+        scheme.onTertiary.copy(alpha = 0.85f),
         selectedProgress,
     )
     // Ernest's mockup, measured from his Share design (2026-11-13):
@@ -3828,7 +3762,7 @@ private fun DeviceCard(
         ) {
             Surface(
                 shape = CircleShape,
-                color = lerp(scheme.primary, scheme.onPrimary, selectedProgress),
+                color = lerp(scheme.tertiary, scheme.onTertiary, selectedProgress),
                 modifier = Modifier.size(56.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -3838,7 +3772,7 @@ private fun DeviceCard(
                         avatarIcon(device.avatar)
                             ?: deviceIcon(device.info.deviceType),
                         contentDescription = null,
-                        tint = lerp(scheme.onPrimary, scheme.primary, selectedProgress),
+                        tint = lerp(scheme.onTertiary, scheme.tertiary, selectedProgress),
                         modifier = Modifier.size(28.dp),
                     )
                 }
@@ -3883,7 +3817,7 @@ private fun DeviceCard(
                     if (isFavorite) MaterialSymbols.OutlinedFilled.Star else MaterialSymbols.Outlined.Star,
                     contentDescription = strings.favorite,
                     tint = if (isFavorite) {
-                        lerp(scheme.primary, scheme.onPrimary.copy(alpha = 0.85f), selectedProgress)
+                        lerp(scheme.tertiary, scheme.onTertiary.copy(alpha = 0.85f), selectedProgress)
                     } else {
                         subdued
                     },
@@ -3927,7 +3861,7 @@ private fun WebSharePanel(
             Icon(
                 MaterialSymbols.Outlined.Link,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.tertiary,
             )
             Spacer(Modifier.width(8.dp))
             Text(strings.shareViaLink, style = MaterialTheme.typography.titleSmall)
@@ -4021,7 +3955,7 @@ private fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelLargeEmphasized,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.tertiary,
     )
 }
 
@@ -4030,11 +3964,11 @@ private fun SectionTitle(text: String) {
 // Copied from Minus's settings (Ernest's main MD3E reference): a group is
 // a column of individual surfaceContainer tiles separated by 2dp gaps,
 // position corners 36dp outer / 4dp inner, group headers in the
-// emphasized label style in primary, a 40dp icon circle per row
-// (surfaceContainerHighest + primary glyph; active swaps to
-// onSecondaryContainer + secondaryContainer), whole-row switch targets
+// emphasized label style in tertiary, a 40dp icon circle per row
+// (surfaceContainerHighest + tertiary glyph; active swaps to
+// onTertiaryContainer + tertiaryContainer), whole-row switch targets
 // with a divider and a decorative switch, and selectable rows that light
-// up in secondaryContainer. Everything is scheme tokens, so monochrome
+// up in tertiaryContainer. Everything is scheme tokens, so monochrome
 // stays legible by construction — no fixed hues anywhere.
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -4043,7 +3977,7 @@ private fun MinusGroupHeader(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelLargeEmphasized,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.tertiary,
         modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
     )
 }
@@ -4080,8 +4014,8 @@ private fun MinusLeadingIcon(icon: ImageVector, active: Boolean) {
         animationSpec = tween(250),
         label = "minusIconActive",
     )
-    val bg = lerp(scheme.surfaceContainerHighest, scheme.onSecondaryContainer, activeProgress)
-    val fg = lerp(scheme.primary, scheme.secondaryContainer, activeProgress)
+    val bg = lerp(scheme.surfaceContainerHighest, scheme.onTertiaryContainer, activeProgress)
+    val fg = lerp(scheme.tertiary, scheme.tertiaryContainer, activeProgress)
     Surface(
         shape = CircleShape,
         color = bg,
@@ -4267,7 +4201,7 @@ private fun MinusTile(
 
 /**
  * Minus switch row: the WHOLE row is the switch target; when ON, the
- * tile fills with secondaryContainer and its corners morph toward
+ * tile fills with tertiaryContainer and its corners morph toward
  * extraLarge (36dp), and the icon circle goes active. The Switch itself
  * is decorative (no own change handler).
  */
@@ -4317,7 +4251,7 @@ private fun MinusSwitchRow(
                     text,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (checked) {
-                        scheme.onSecondaryContainer
+                        scheme.onTertiaryContainer
                     } else {
                         scheme.onSurfaceVariant
                     },
@@ -4334,7 +4268,16 @@ private fun MinusSwitchRow(
                 )
                 Spacer(Modifier.width(12.dp))
                 // Decorative: the whole row is the switch target.
-                Switch(checked = checked, onCheckedChange = null)
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = scheme.onTertiary,
+                        checkedTrackColor = scheme.tertiary,
+                        checkedBorderColor = scheme.tertiary,
+                        checkedIconColor = scheme.onTertiary,
+                    ),
+                )
             }
         },
     ) {
@@ -4367,14 +4310,14 @@ internal fun PillChevron(
         // dp radius — the old 28dp on a 30dp-wide surface was clamped
         // by the layout anyway, and said nothing about the shape.
         shape = RoundedCornerShape(percent = 50),
-        color = scheme.secondaryContainer,
+        color = scheme.tertiaryContainer,
         modifier = modifier.size(width = 30.dp, height = 42.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = scheme.onSecondaryContainer,
+                tint = scheme.onTertiaryContainer,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -4385,14 +4328,15 @@ internal fun PillChevron(
  * The segmented-list colours for every app list (material3 1.11's
  * segmentedColors() defaults the container to a near-transparent
  * tone, so it is pinned to the M3 segmented-list tokens:
- * surfaceContainer, secondaryContainer when selected).
+ * surfaceContainer, tertiaryContainer when selected).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun lsexSegmentedColors(): ListItemColors =
     ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
     )
 
 /**
@@ -4776,7 +4720,7 @@ private fun MinusSelectableRow(
                 Icon(
                     MaterialSymbols.Outlined.Check,
                     contentDescription = strings.selected,
-                    tint = scheme.primary,
+                    tint = scheme.onTertiaryContainer,
                 )
             }
         },
@@ -4785,7 +4729,7 @@ private fun MinusSelectableRow(
                 label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (selected) {
-                    scheme.onSecondaryContainer
+                    scheme.onTertiaryContainer
                 } else {
                     scheme.onSurface
                 },
@@ -6630,7 +6574,7 @@ internal fun SettingsScreen(
                                             Surface(
                                                 shape = CircleShape,
                                                 color = MaterialTheme.colorScheme
-                                                    .secondaryContainer,
+                                                    .tertiaryContainer,
                                                 modifier = Modifier.size(40.dp),
                                             ) {
                                                 Box(
@@ -6652,7 +6596,7 @@ internal fun SettingsScreen(
                                                         contentDescription = null,
                                                         tint = MaterialTheme
                                                             .colorScheme
-                                                            .onSecondaryContainer,
+                                                            .onTertiaryContainer,
                                                         modifier = Modifier
                                                             .size(20.dp),
                                                     )
@@ -7070,8 +7014,8 @@ private fun HistoryRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
             SwipeActionButton(
-                container = MaterialTheme.colorScheme.secondaryContainer,
-                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                container = MaterialTheme.colorScheme.tertiaryContainer,
+                content = MaterialTheme.colorScheme.onTertiaryContainer,
                 icon = MaterialSymbols.Outlined.Close,
                 description = "Remove from history",
             ) {
@@ -7080,8 +7024,8 @@ private fun HistoryRow(
             }
             if (hasPrimary) {
                 SwipeActionButton(
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    container = MaterialTheme.colorScheme.tertiaryContainer,
+                    content = MaterialTheme.colorScheme.onTertiaryContainer,
                     icon = when {
                         onInstall != null -> MaterialSymbols.Outlined.System_update
                         onCopy != null -> MaterialSymbols.Outlined.Content_copy
@@ -7190,7 +7134,7 @@ private fun HistoryRowItem(
                             Icon(
                                 MaterialSymbols.Outlined.System_update,
                                 contentDescription = strings.installPackage,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.tertiary,
                             )
                         }
                     }
@@ -7199,7 +7143,7 @@ private fun HistoryRowItem(
                             Icon(
                                 MaterialSymbols.Outlined.Open_in_new,
                                 contentDescription = strings.openFile,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.tertiary,
                             )
                         }
                     }
@@ -7208,7 +7152,7 @@ private fun HistoryRowItem(
                             Icon(
                                 MaterialSymbols.Outlined.Send,
                                 contentDescription = strings.stageForResending,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.tertiary,
                             )
                         }
                     }
@@ -7217,7 +7161,7 @@ private fun HistoryRowItem(
                             Icon(
                                 MaterialSymbols.Outlined.Content_copy,
                                 contentDescription = strings.copyText,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.tertiary,
                             )
                         }
                     }
@@ -7237,7 +7181,7 @@ private fun HistoryRowItem(
                     },
                     contentDescription = null,
                     tint = if (entry.success) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.error
                     },
@@ -7395,7 +7339,7 @@ private fun OutboxFileRow(
                     TransferStatus.DONE -> Icon(
                         MaterialSymbols.Outlined.Check_circle,
                         contentDescription = strings.done,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.tertiary,
                     )
                     TransferStatus.FAILED -> if (enabled) {
                         LsexIconButton(
@@ -7681,7 +7625,7 @@ private fun DeviceInfoDialog(
                 InfoRow("Web share", if (info.download) "Available" else "Off")
                 Text(strings.fingerprint,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.tertiary,
                 )
                 Text(
                     device.fingerprint.chunked(16).joinToString(" "),
@@ -7706,7 +7650,7 @@ private fun InfoRow(label: String, value: String) {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.tertiary,
             modifier = Modifier.width(84.dp),
         )
         Text(value, style = MaterialTheme.typography.bodyMedium)
@@ -7771,7 +7715,7 @@ private fun FileProgressRow(progress: FileProgress) {
                 TransferStatus.DONE -> Icon(
                     MaterialSymbols.Outlined.Check_circle,
                     contentDescription = strings.done,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.tertiary,
                 )
                 TransferStatus.FAILED, TransferStatus.CANCELLED -> Icon(
                     MaterialSymbols.Outlined.Error,
@@ -8172,7 +8116,7 @@ internal fun ShareScreen(
                                         Icon(
                                             MaterialSymbols.Outlined.Check,
                                             contentDescription = strings.on,
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = MaterialTheme.colorScheme.tertiary,
                                         )
                                     }
                                 },
@@ -8425,7 +8369,12 @@ internal fun ShareScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
-                                    Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp))
+                                    Icon(
+                                        icon,
+                                        contentDescription = label,
+                                        modifier = Modifier.size(28.dp),
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                    )
                                     Spacer(Modifier.height(6.dp))
                                     Text(label, style = MaterialTheme.typography.labelLarge)
                                 }
@@ -9282,7 +9231,7 @@ private fun QueueSectionHeader(label: String, count: Int) {
     Text(
         "$label · $count",
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.tertiary,
         modifier = Modifier.padding(top = 4.dp),
     )
 }
@@ -9390,14 +9339,14 @@ private fun ReceiveQueueRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
                     modifier = Modifier.size(36.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             fileTypeIcon(file.fileName),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -9426,7 +9375,7 @@ private fun ReceiveQueueRow(
                     TransferStatus.DONE -> Icon(
                         MaterialSymbols.Outlined.Check_circle,
                         contentDescription = strings.done,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.tertiary,
                     )
                     TransferStatus.FAILED -> Icon(
                         MaterialSymbols.Outlined.Error,
@@ -9721,7 +9670,7 @@ private fun AvatarPickerDialog(
                         Surface(
                             shape = CircleShape,
                             color = if (selected) {
-                                MaterialTheme.colorScheme.primary
+                                MaterialTheme.colorScheme.tertiary
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHighest
                             },
@@ -9732,7 +9681,7 @@ private fun AvatarPickerDialog(
                                     avatarIcon(id) ?: MaterialSymbols.Outlined.Devices,
                                     contentDescription = label,
                                     tint = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        MaterialTheme.colorScheme.onTertiary
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },

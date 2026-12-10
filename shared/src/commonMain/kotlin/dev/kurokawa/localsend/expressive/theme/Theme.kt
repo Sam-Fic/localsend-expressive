@@ -41,6 +41,9 @@ internal val LightScheme = lightColorScheme(
     primaryContainer = Color(0xFF6FF7FB),
     secondary = Color(0xFF4A6364),
     tertiary = Color(0xFF4C5F7D),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFD3E3FF),
+    onTertiaryContainer = Color(0xFF344863),
     surface = Color(0xFFF4FBFA),
 )
 
@@ -50,6 +53,9 @@ internal val DarkScheme = darkColorScheme(
     primaryContainer = Color(0xFF004F52),
     secondary = Color(0xFFB1CBCC),
     tertiary = Color(0xFFB2C6E8),
+    onTertiary = Color(0xFF1C3149),
+    tertiaryContainer = Color(0xFF344863),
+    onTertiaryContainer = Color(0xFFD3E3FF),
     surface = Color(0xFF0E1515),
 )
 
@@ -70,6 +76,8 @@ internal val MonoLightScheme = lightColorScheme(
     onSecondaryContainer = Color(0xFF1C1C1C),
     tertiary = Color(0xFF6A6A6A),
     onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE6E6E6),
+    onTertiaryContainer = Color(0xFF1A1A1A),
     background = Color(0xFFFAFAFA),
     onBackground = Color(0xFF1A1A1A),
     surface = Color(0xFFFAFAFA),
@@ -98,6 +106,8 @@ internal val MonoDarkScheme = darkColorScheme(
     onSecondaryContainer = Color(0xFFE5E5E5),
     tertiary = Color(0xFFBDBDBD),
     onTertiary = Color(0xFF1B1B1B),
+    tertiaryContainer = Color(0xFF3A3A3A),
+    onTertiaryContainer = Color(0xFFE2E2E2),
     background = Color(0xFF131313),
     onBackground = Color(0xFFE6E6E6),
     surface = Color(0xFF131313),

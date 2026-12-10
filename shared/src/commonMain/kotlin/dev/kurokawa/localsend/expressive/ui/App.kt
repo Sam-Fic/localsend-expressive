@@ -1382,13 +1382,20 @@ internal fun HomeScreen(
             // Ernest (2026-11-13): the chips read (IP) (Port) (Protocol) —
             // the current IP replaces the HTTPS chip in this view. They live
             // OUTSIDE the card, on their own row beneath it (2026-11-21).
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(start = 10.dp),
-            ) {
-                InfoChip(localIp ?: "No IP")
-                InfoChip("Port ${local.port}")
-                InfoChip("Protocol 2.2")
+            // Each chip sits in an equal third, so the row is centred and
+            // every chip lines up with the segmented button beneath it: the
+            // 16dp inset mirrors the setup card's inner padding, which is
+            // the only way the thirds land on the buttons' own thirds.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    InfoChip(localIp ?: "No IP")
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    InfoChip("Port ${local.port}")
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    InfoChip("Protocol 2.2")
+                }
             }
         }
 
@@ -1640,9 +1647,21 @@ internal fun HomeScreen(
                                         Icon(MaterialSymbols.Outlined.Settings, contentDescription = strings.hotspotSettings)
                                     }
                                 }
-                                Text(strings.networkName.fill(hotspot.ssid), style = MaterialTheme.typography.bodyLarge)
+                                // Centred on the QR code's axis: the name,
+                                // password and code below share one centre.
+                                Text(
+                                    strings.networkName.fill(hotspot.ssid),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 if (hotspot.password.isNotEmpty()) {
-                                    Text(strings.passwordValue.fill(hotspot.password), style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        strings.passwordValue.fill(hotspot.password),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                 }
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     QrCode(wifiQrPayload(hotspot.ssid, hotspot.password))
@@ -1697,9 +1716,19 @@ internal fun HomeScreen(
                                         Icon(MaterialSymbols.Outlined.Settings, contentDescription = strings.wifiDirectSettings)
                                     }
                                 }
-                                Text(strings.networkName.fill(direct.ssid), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    strings.networkName.fill(direct.ssid),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 if (direct.password.isNotEmpty()) {
-                                    Text(strings.passwordValue.fill(direct.password), style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        strings.passwordValue.fill(direct.password),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                 }
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     QrCode(wifiQrPayload(direct.ssid, direct.password))
@@ -3838,7 +3867,14 @@ private fun WebSharePanel(
             Text(strings.browsersCanOpen,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text(url, style = MaterialTheme.typography.titleMedium)
+            // The URL is the value of this panel — centre it on the QR
+            // code's axis instead of leaving it flush to the card edge.
+            Text(
+                url,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 QrCode(url)
             }
@@ -4197,27 +4233,21 @@ private fun MinusSwitchRow(
     // The group's position shape — the same geometry every other row
     // uses: 36dp at the group ends, 4dp in the middle. This row used
     // to compute its own (16dp) ends, one more corner scale on the page.
-    val resting = historyTileShape(index, count)
-    // The official selectable list item carries BOTH the selected
-    // shape and the press shape, and animates between them on the
-    // library's motion tokens. The earlier hand-rolled version
-    // interpolated the corner radius with a private spring and had
-    // no press morph at all.
+    // The ON state rounds the whole tile out to 36dp, folded into the
+    // RESTING shape so [LsexSegmentedItem]'s corner animation morphs it
+    // (the library's own `selectedShape` morph re-keys on the shapes
+    // instance and would snap).
+    val resting = if (checked) {
+        RoundedCornerShape(LsexCornerCard)
+    } else {
+        historyTileShape(index, count)
+    }
     LsexSegmentedItem(
         index = index,
         count = count,
         selected = checked,
         modifier = Modifier.fillMaxWidth(),
-        shapesOverride = ListItemDefaults.shapes(
-            shape = resting,
-            // Selected: the corners round out to 36dp, the way the
-            // tile used to morph by hand.
-            selectedShape = RoundedCornerShape(LsexCornerCard),
-            pressedShape = RoundedCornerShape(LsexCornerCard),
-            focusedShape = resting,
-            hoveredShape = resting,
-            draggedShape = resting,
-        ),
+        shapesOverride = minusRowShapes(resting = resting),
         onClick = { onCheckedChange(!checked) },
         leading = {
             MinusLeadingIconSpaced(icon, checked)
@@ -4449,6 +4479,52 @@ internal fun lsexSegmentedShapes(index: Int, count: Int): ListItemShapes {
     )
 }
 
+/**
+ * Animates a segmented row's RESTING and SELECTED corner radii while its
+ * place in the group changes.
+ *
+ * Expanding the History section, opening a picker, or a history entry
+ * appearing changes `index`/`count` while the row is already on screen:
+ * a lone segment (36dp all round) becomes the group's first/last segment
+ * (36dp outside, 4dp at the seam). Material's M3E `SegmentedListItem`
+ * DOES morph its shape, but only across its INTERACTION states and only
+ * while the `ListItemShapes` instance stays the same — `shapeForInteraction`
+ * wraps its morph in `key(shapes)`, and the set is rebuilt on every
+ * recomposition here, so a group-position change re-created the morph at
+ * the new shape and snapped. The corners are therefore animated here, on
+ * the same fast-spatial spring the library uses for its own morph
+ * ([bouncyDpSpring] mirrors `MotionSchemeKeyTokens.FastSpatial`).
+ *
+ * `pressedShape` is left untouched: it only changes with the interaction
+ * state (not with `index`/`count`), so the library's own press morph keeps
+ * running while this animation is idle.
+ */
+@Composable
+private fun animatedSegmentShapes(target: ListItemShapes): ListItemShapes =
+    target.copy(
+        shape = animatedSegmentCorner(target.shape),
+        selectedShape = animatedSegmentCorner(target.selectedShape),
+    )
+
+@Composable
+private fun animatedSegmentCorner(target: Shape): Shape {
+    // Only same-family rounded corners can be interpolated (the same
+    // restriction the library's own morph has); anything else is drawn
+    // as given.
+    if (target !is RoundedCornerShape) return target
+    val spec = bouncyDpSpring()
+    val topStart by animateDpAsState(target.topStart, spec, label = "segmentCornerTopStart")
+    val topEnd by animateDpAsState(target.topEnd, spec, label = "segmentCornerTopEnd")
+    val bottomStart by animateDpAsState(target.bottomStart, spec, label = "segmentCornerBottomStart")
+    val bottomEnd by animateDpAsState(target.bottomEnd, spec, label = "segmentCornerBottomEnd")
+    return RoundedCornerShape(
+        topStart = topStart,
+        topEnd = topEnd,
+        bottomStart = bottomStart,
+        bottomEnd = bottomEnd,
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LsexSegmentedItem(
@@ -4478,8 +4554,12 @@ internal fun LsexSegmentedItem(
     // library's press morph, segmented colours, and the concentric
     // leading-chip content padding. Both the interactive and the static
     // path below feed these in, so a static row is pixel-identical to a
-    // clickable one minus the interaction.
-    val shapes = shapesOverride ?: lsexSegmentedShapes(index, count)
+    // clickable one minus the interaction. The resting/selected corners
+    // are animated so a group-position change morphs instead of snapping
+    // (see [animatedSegmentShapes]).
+    val shapes = animatedSegmentShapes(
+        shapesOverride ?: lsexSegmentedShapes(index, count),
+    )
     val colors = lsexSegmentedColors()
     // The library's default (`ListItemDefaults.verticalAlignment()`) is
     // only CenterVertically while the row is SHORT — past
@@ -5049,9 +5129,15 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                     bottom = LsexFloatingBarClearance - 16.dp,
                 ),
             ) {
+                // The four rows are ONE group: 36dp at the outer ends,
+                // 4dp seams inside — the same geometry every other
+                // segmented list uses. They used to be four standalone
+                // capsules (36dp all round), which read as four separate
+                // cards instead of one list.
+                val rowCount = 4
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerCard),
+                        shape = minusGroupShape(index = 0, count = rowCount),
                         icon = MaterialSymbols.OutlinedFilled.Link,
                         title = strings.copyDownloadLink,
                         subtitle = if (copied) "Copied" else LSEX_RELEASES_URL,
@@ -5063,7 +5149,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                 }
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerCard),
+                        shape = minusGroupShape(index = 1, count = rowCount),
                         icon = MaterialSymbols.OutlinedFilled.Bluetooth,
                         title = strings.shareViaBluetooth,
                         subtitle = strings.opensShareSheetBluetooth,
@@ -5072,7 +5158,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                 }
                 item {
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerCard),
+                        shape = minusGroupShape(index = 2, count = rowCount),
                         icon = MaterialSymbols.OutlinedFilled.Open_in_new,
                         title = strings.openReleasesPage,
                         subtitle = strings.everyVersionWithNotes,
@@ -5083,7 +5169,7 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
                     // Quick Share joins when the protocol lands (its own
                     // release after v0.12.4 — see the research notes).
                     MinusNavRow(
-                        shape = RoundedCornerShape(LsexCornerCard),
+                        shape = minusGroupShape(index = 3, count = rowCount),
                         icon = MaterialSymbols.OutlinedFilled.Share,
                         title = strings.quickShare,
                         subtitle = strings.comingInFutureUpdate,
@@ -5284,7 +5370,20 @@ internal fun SettingsScreen(
                             add { _, _, shape ->
                                 MinusTile(shape) {
                                     Row(
-                                        Modifier.padding(18.dp),
+                                        // The 56dp avatar rides the card's
+                                        // 36dp top corner: inset =
+                                        // 36 − 56/2 = 8dp puts its circle
+                                        // centre on the corner's arc centre
+                                        // (the same rule as DeviceCard). The
+                                        // row is then 56 + 8 + 8 = 72dp tall,
+                                        // so it is no longer a 92dp slab;
+                                        // the label keeps a 16dp end inset.
+                                        Modifier.padding(
+                                            start = DeviceCardAvatarInset,
+                                            end = 16.dp,
+                                            top = DeviceCardAvatarInset,
+                                            bottom = DeviceCardAvatarInset,
+                                        ),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Surface(
@@ -6556,9 +6655,18 @@ internal fun SettingsScreen(
                                         ),
                                     ) {
                                         Row(
+                                            // The chip needs 36 − 40/2 = 16dp;
+                                            // the icon buttons need 12dp
+                                            // because their 48dp touch ring
+                                            // adds 4dp. Both circles then share
+                                            // the row's corner arc centre, and
+                                            // 12dp vertical makes the row 72dp
+                                            // (2 × the 36dp corner).
                                             Modifier.padding(
-                                                horizontal = 16.dp,
-                                                vertical = 10.dp,
+                                                start = 16.dp,
+                                                end = 12.dp,
+                                                top = 12.dp,
+                                                bottom = 12.dp,
                                             ),
                                             verticalAlignment =
                                                 Alignment.CenterVertically,
@@ -6659,9 +6767,18 @@ internal fun SettingsScreen(
                                         ),
                                     ) {
                                         Row(
+                                            // The chip needs 36 − 40/2 = 16dp;
+                                            // the icon buttons need 12dp
+                                            // because their 48dp touch ring
+                                            // adds 4dp. Both circles then share
+                                            // the row's corner arc centre, and
+                                            // 12dp vertical makes the row 72dp
+                                            // (2 × the 36dp corner).
                                             Modifier.padding(
-                                                horizontal = 16.dp,
-                                                vertical = 10.dp,
+                                                start = 16.dp,
+                                                end = 12.dp,
+                                                top = 12.dp,
+                                                bottom = 12.dp,
                                             ),
                                             verticalAlignment =
                                                 Alignment.CenterVertically,
@@ -8171,7 +8288,10 @@ internal fun ShareScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    LsexOutlinedButton(onClick = { controller.refreshDiscovery() }) {
+                    LsexOutlinedButton(
+                        onClick = { controller.refreshDiscovery() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Icon(MaterialSymbols.Outlined.Refresh, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(strings.searchAgain)
@@ -8953,7 +9073,10 @@ fun TransferSheet(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    LsexButton(onClick = onGoToShare) { Text(strings.pickFilesToSend) }
+                    LsexButton(
+                        onClick = onGoToShare,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(strings.pickFilesToSend) }
                 }
             }
             if (receiving) {
@@ -9336,7 +9459,13 @@ private fun ReceiveQueueRow(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(
+            // Standalone 36dp capsule: the 36dp icon chip takes
+            // `36 − 36/2 = 18dp` so its circle shares both left corner
+            // arc centres, and 16dp vertical makes the row exactly 72dp
+            // (2 × the corner radius) around the two-line text.
+            Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = CircleShape,

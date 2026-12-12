@@ -19,12 +19,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -67,6 +65,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -98,7 +97,6 @@ import androidx.compose.material3.VerticalFloatingToolbar
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -228,6 +226,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.graphics.shapes.Morph
@@ -520,11 +519,6 @@ internal fun AppScaffold(
     // Hoisted so the Settings page keeps its scroll position when
     // AnimatedContent disposes and recreates it across tab switches.
     val settingsListState = rememberLazyListState()
-    // How deep the Settings page stack currently is (reported by
-    // SettingsScreen). While a subpage is open it owns the whole screen —
-    // its back arrow / edge swipe returns — and the floating bar hides
-    // until the stack is back at its root.
-    var settingsStackDepth by remember { mutableIntStateOf(1) }
 
     // A root Surface, not just a background paint: the Surface is what
     // provides LocalContentColor (onBackground) to bare Texts. Without
@@ -617,7 +611,33 @@ internal fun AppScaffold(
                     controller = controller,
                     settings = settings,
                     listState = settingsListState,
-                    onStackDepthChange = { settingsStackDepth = it },
+                    // The Settings tab owns its bar on phones (see the
+                    // note in the phone host): pill + bar ride the page's
+                    // root so a detail page covers them. Wide windows
+                    // navigate with the rail, not a bottom bar.
+                    bottomBar = if (wide) {
+                        {}
+                    } else {
+                        {
+                            GlobalTransferPillHost(
+                                controller = controller,
+                                onClick = {
+                                    sheetDevice = null
+                                    showTransfers = true
+                                },
+                                onResumeDevice = { identity, alias ->
+                                    sheetDevice = identity to alias
+                                    showTransfers = true
+                                },
+                            )
+                            LsexNavBar(
+                                tab = tab,
+                                sendLabel = strings.send,
+                                settingsLabel = strings.settings,
+                                onSelect = { tab = it },
+                            )
+                        }
+                    },
                 )
                 }
             }
@@ -707,73 +727,40 @@ internal fun AppScaffold(
                 ) {
                     content()
                 }
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    // The transfer pill tracks the improvised
-                    // navbar's measured width — the pill stays
-                    // exactly as wide as the bar under it (Ernest's
-                    // pill rule, carried over to the new bar).
-                    var navWidthPx by remember { mutableIntStateOf(0) }
-                    val pillWidth by animateDpAsState(
-                        targetValue = with(LocalDensity.current) { navWidthPx.toDp() },
-                        animationSpec = bouncyDpSpring(),
-                        label = "pillWidth",
-                    )
-                    GlobalTransferPillHost(
-                        controller = controller,
-                        modifier = if (navWidthPx > 0) {
-                            Modifier.width(pillWidth)
-                        } else {
-                            Modifier
-                        },
-                        onClick = {
-                            sheetDevice = null
-                            showTransfers = true
-                        },
-                        onResumeDevice = { identity, alias ->
-                            sheetDevice = identity to alias
-                            showTransfers = true
-                        },
-                    )
-                    // The official MD3 Expressive navbar, straight from
-                    // the Material 3 samples (NavigationBarSamples.kt):
-                    // ShortNavigationBar + ShortNavigationBarItem, the
-                    // selected destination carrying its filled icon
-                    // inside the animated indicator, the others
-                    // outlined. No hand-rolled item layout.
-                    //
-                    // It collapses while a Settings subpage is open
-                    // (Ernest, 2026-11-18): a subpage owns the whole
-                    // screen — its back arrow / edge swipe returns, and
-                    // the bar rises again at the stack root. Same voice
-                    // as the transfer pill above: the bouncy spring for
-                    // the size, the 160ms fade for alpha. Shrinking
-                    // (not just sliding out) is what lets the pill glide
-                    // down with the bar instead of jumping when the
-                    // space goes away; both edges stay pinned to the
-                    // bottom so the bar reads as sinking away and
-                    // growing back out of the bottom edge.
-                    AnimatedVisibility(
-                        visible = settingsStackDepth <= 1,
-                        enter = expandVertically(
-                            animationSpec = bouncySizeSpring(),
-                        ) + fadeIn(tween(160)),
-                        exit = shrinkVertically(
-                            animationSpec = bouncySizeSpring(),
-                        ) + fadeOut(tween(160)),
+                // The bar is composed here for every tab EXCEPT Settings:
+                // the Settings pages are pushed inside the page, and its
+                // bar is part of that page's root (see SettingsPage), so
+                // a detail page covers the bar with the standard slide
+                // instead of the bar vanishing mid-transition.
+                if (tab != MainTab.Settings) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        LsexFloatingNavBar(
+                        // The transfer pill sits above the bar, sized by
+                        // its own content.
+                        GlobalTransferPillHost(
+                            controller = controller,
+                            onClick = {
+                                sheetDevice = null
+                                showTransfers = true
+                            },
+                            onResumeDevice = { identity, alias ->
+                                sheetDevice = identity to alias
+                                showTransfers = true
+                            },
+                        )
+                        // The stock MD3 Expressive navbar: full width,
+                        // docked to the bottom edge, its own container
+                        // colour, indicator, item colours and insets.
+                        LsexNavBar(
                             tab = tab,
                             sendLabel = strings.send,
                             settingsLabel = strings.settings,
                             onSelect = { tab = it },
-                            modifier = Modifier.onSizeChanged { navWidthPx = it.width },
                         )
                     }
                 }
@@ -959,110 +946,22 @@ private fun List<StagedItem>.togglingFolder(folder: BrowserItem): List<StagedIte
     }
 
 /**
- * One destination inside the floating pill. Ernest's icon rule: outlined
- * at rest, animating to filled when selected (the FILL axis of Material
- * Symbols, crossfaded here).
- */
-@Composable
-private fun PillNavItem(
-    icon: ImageVector,
-    selectedIcon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val fill by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(250),
-        label = "navFill",
-    )
-    // The indicator rides the SAME progress as the icon fill —
-    // `animateValueAsState` (compose 1.13.0-alpha01) freezes at its
-    // first composition value, so a pill that started transparent
-    // never lit up when its tab became the selected one.
-    val indicator = lerp(
-        Color.Transparent,
-        MaterialTheme.colorScheme.tertiaryContainer,
-        fill,
-    )
-    Column(
-        Modifier
-            // A nav pill is fully round by nature — 50% of the smaller
-            // side, not a fixed dp radius. (It used to hard-code the
-            // 28dp surface corner, which is not a pill at all.)
-            .clip(RoundedCornerShape(percent = 50))
-            .clickable { onClick() }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(shape = CircleShape, color = indicator) {
-            Box(
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = label,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp).alpha(1f - fill),
-                )
-                Icon(
-                    selectedIcon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.size(24.dp).alpha(fill),
-                )
-            }
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-    }
-}
-
-/**
  * The navbar, portrait: the OFFICIAL MD3 Expressive
  * [ShortNavigationBar] from the Material 3 samples
- * (NavigationBarSamples.kt), kept in the app's tertiary family so it
- * still reads with the rest of the selection UI.
+ * (NavigationBarSamples.kt), left on the component's own defaults —
+ * no shape clip, no container/indicator colours, no per-item colours,
+ * no inset overrides.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LsexFloatingNavBar(
+private fun LsexNavBar(
     tab: MainTab,
     sendLabel: String,
     settingsLabel: String,
     onSelect: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    // One NavigationItemColors for all three destinations: the bar sits
-    // on tertiaryContainer, and the selected indicator fills with the
-    // full `tertiary` — the same 40↔90 pairing the rest of the app's
-    // selection UI uses.
-    val itemColors = ShortNavigationBarItemDefaults.colors(
-        selectedIconColor = scheme.onTertiary,
-        selectedTextColorTopIconPosition = scheme.onTertiary,
-        selectedIndicatorColor = scheme.tertiary,
-        unselectedIconColor = scheme.onTertiaryContainer,
-        unselectedTextColor = scheme.onTertiaryContainer,
-    )
-    ShortNavigationBar(
-        // The 36dp surface corner keeps the floating-pill footprint;
-        // the phone host already applies navigationBarsPadding + 12dp,
-        // so the bar itself must not consume insets again.
-        modifier = modifier.clip(RoundedCornerShape(LsexCornerCard)),
-        containerColor = scheme.tertiaryContainer,
-        contentColor = scheme.onTertiaryContainer,
-        windowInsets = WindowInsets(0, 0, 0, 0),
-    ) {
+    ShortNavigationBar(modifier = modifier) {
         ShortNavigationBarItem(
             selected = tab == MainTab.Home,
             onClick = { onSelect(MainTab.Home) },
@@ -1077,7 +976,6 @@ private fun LsexFloatingNavBar(
                 )
             },
             label = { Text("Home") },
-            colors = itemColors,
         )
         ShortNavigationBarItem(
             selected = tab == MainTab.Share,
@@ -1093,7 +991,6 @@ private fun LsexFloatingNavBar(
                 )
             },
             label = { Text(sendLabel) },
-            colors = itemColors,
         )
         ShortNavigationBarItem(
             selected = tab == MainTab.Settings,
@@ -1109,7 +1006,6 @@ private fun LsexFloatingNavBar(
                 )
             },
             label = { Text(settingsLabel) },
-            colors = itemColors,
         )
     }
 }
@@ -4512,11 +4408,22 @@ private fun animatedSegmentCorner(target: Shape): Shape {
     // restriction the library's own morph has); anything else is drawn
     // as given.
     if (target !is RoundedCornerShape) return target
+    // foundation 1.13 exposes RoundedCornerShape's corners as
+    // `CornerSize`, not `Dp` (it used to be `Dp`). Every shape this
+    // animates is dp-built (see [minusSegmentShape]), so resolve each
+    // corner back to dp at a unit size + the real density — that
+    // recovers the exact dp the shape was built with and lets
+    // `animateDpAsState` (which still speaks dp) drive the spring.
+    val density = LocalDensity.current
+    fun cornerDp(corner: CornerSize): Dp {
+        val px = corner.toPx(Size(1f, 1f), density)
+        return with(density) { px.toDp() }
+    }
     val spec = bouncyDpSpring()
-    val topStart by animateDpAsState(target.topStart, spec, label = "segmentCornerTopStart")
-    val topEnd by animateDpAsState(target.topEnd, spec, label = "segmentCornerTopEnd")
-    val bottomStart by animateDpAsState(target.bottomStart, spec, label = "segmentCornerBottomStart")
-    val bottomEnd by animateDpAsState(target.bottomEnd, spec, label = "segmentCornerBottomEnd")
+    val topStart by animateDpAsState(cornerDp(target.topStart), spec, label = "segmentCornerTopStart")
+    val topEnd by animateDpAsState(cornerDp(target.topEnd), spec, label = "segmentCornerTopEnd")
+    val bottomStart by animateDpAsState(cornerDp(target.bottomStart), spec, label = "segmentCornerBottomStart")
+    val bottomEnd by animateDpAsState(cornerDp(target.bottomEnd), spec, label = "segmentCornerBottomEnd")
     return RoundedCornerShape(
         topStart = topStart,
         topEnd = topEnd,
@@ -5207,6 +5114,11 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
 private fun SettingsPage(
     listState: LazyListState = rememberLazyListState(),
     header: (@Composable (scrolled: Boolean) -> Unit)? = null,
+    // The bar of the stack's ROOT page. It lives inside the page on
+    // purpose: the pages of this stack are pushed on top of it, so the
+    // page that slides in COVERS the bar with the standard transition
+    // instead of the bar popping out from under the page mid-slide.
+    bottomBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     Column(
@@ -5215,18 +5127,31 @@ private fun SettingsPage(
             .background(pageBackground()),
     ) {
         if (header != null) header(listState.canScrollBackward)
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            state = listState,
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = if (header == null) 16.dp else 12.dp,
-                bottom = LsexFloatingBarClearance,
-            ),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-            content = content,
-        )
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = if (header == null) 16.dp else 12.dp,
+                    bottom = LsexFloatingBarClearance,
+                ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                content = content,
+            )
+            if (bottomBar != null) {
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    bottomBar()
+                }
+            }
+        }
     }
 }
 
@@ -5236,7 +5161,7 @@ internal fun SettingsScreen(
     controller: LocalSendController,
     settings: AppSettings,
     listState: LazyListState = rememberLazyListState(),
-    onStackDepthChange: (Int) -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val strings = LocalStrings.current
     val local by controller.localDevice.collectAsState()
@@ -5307,6 +5232,9 @@ internal fun SettingsScreen(
     // MiUIX's navigation runtime drives the page transition and the
     // edge-swipe back gesture. The pages themselves stay Material 3 —
     // the library is used for the navigation ANIMATION only.
+    // The stack stays inside this screen: the bar is part of the stack's
+    // ROOT page (see [SettingsPage]'s `bottomBar` slot), so a detail page
+    // covers it with the standard slide.
     val backStack = rememberNavBackStack<SettingsRoute>(SettingsRoute.Root)
 
     // Pushing the same route twice is rejected by the runtime (duplicate
@@ -5314,11 +5242,6 @@ internal fun SettingsScreen(
     fun openSettingsPage(route: SettingsRoute) {
         if (backStack.lastOrNull() != route) backStack.add(route)
     }
-
-    // The tab pager gives up horizontal drags while a subpage is open so
-    // the edge-swipe back can reach the navigation runtime (see the
-    // pager in AppScaffold).
-    LaunchedEffect(backStack.size) { onStackDepthChange(backStack.size) }
 
     // The swipe direction must be read as a plain value OUTSIDE the
     // entry builder: NavDisplay caches the built entries with
@@ -5363,6 +5286,7 @@ internal fun SettingsScreen(
                 header = { scrolled ->
                     PageHeader(strings.settings, scrolled)
                 },
+                bottomBar = bottomBar,
             ) {
                 minusGroupItems(
                         title = null,

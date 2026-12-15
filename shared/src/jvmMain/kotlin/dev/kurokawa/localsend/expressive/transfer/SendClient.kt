@@ -5,8 +5,12 @@ import dev.kurokawa.localsend.expressive.discovery.DiscoveredDevice
 import dev.kurokawa.localsend.expressive.protocol.ChunkStatusDto
 import dev.kurokawa.localsend.expressive.protocol.FileDto
 import dev.kurokawa.localsend.expressive.protocol.InfoDto
+import dev.kurokawa.localsend.expressive.protocol.InputRemoteSettings
 import dev.kurokawa.localsend.expressive.protocol.LocalSendJson
 import dev.kurokawa.localsend.expressive.protocol.LsexCapabilitiesDto
+import dev.kurokawa.localsend.expressive.protocol.LsexInputResultDto
+import dev.kurokawa.localsend.expressive.protocol.LsexInputSendDto
+import dev.kurokawa.localsend.expressive.protocol.LsexInputStatusDto
 import dev.kurokawa.localsend.expressive.protocol.PrepareUploadRequestDto
 import dev.kurokawa.localsend.expressive.protocol.PrepareUploadResponseDto
 import dev.kurokawa.localsend.expressive.protocol.ProtocolConstants
@@ -316,6 +320,67 @@ class SendClient(
                 .fileIds.takeIf { it.isNotEmpty() }
         }
     }.getOrNull()
+
+    // ── LSEx extension: input relay (phone text → desktop's input-from-web) ──
+
+    /** Relay status of a peer; null when it is not an LSEx peer at all. */
+    suspend fun inputStatus(peer: DiscoveredDevice, pin: String? = null): LsexInputStatusDto? =
+        runCatching {
+            pinFingerprint(peer)
+            val response = client.get("${base(peer)}${ProtocolConstants.PATH_LSEX_INPUT_STATUS}") {
+                if (!pin.isNullOrEmpty()) parameter("pin", pin)
+            }
+            if (!response.status.isSuccess()) null else response.body<LsexInputStatusDto>()
+        }.getOrNull()
+
+    /** The desktop's input-from-web settings; null when unavailable or refused. */
+    suspend fun inputSettings(
+        peer: DiscoveredDevice,
+        pin: String? = null,
+    ): InputRemoteSettings? = runCatching {
+        pinFingerprint(peer)
+        val response = client.get("${base(peer)}${ProtocolConstants.PATH_LSEX_INPUT_SETTINGS}") {
+            if (!pin.isNullOrEmpty()) parameter("pin", pin)
+        }
+        if (!response.status.isSuccess()) null else response.body<InputRemoteSettings>()
+    }.getOrNull()
+
+    /** Writes the settings through to input-from-web; null when it failed. */
+    suspend fun updateInputSettings(
+        peer: DiscoveredDevice,
+        settings: InputRemoteSettings,
+        pin: String? = null,
+    ): InputRemoteSettings? = runCatching {
+        pinFingerprint(peer)
+        val response = client.post("${base(peer)}${ProtocolConstants.PATH_LSEX_INPUT_SETTINGS}") {
+            if (!pin.isNullOrEmpty()) parameter("pin", pin)
+            contentType(ContentType.Application.Json)
+            setBody(settings)
+        }
+        if (!response.status.isSuccess()) null else response.body<InputRemoteSettings>()
+    }.getOrNull()
+
+    /**
+     * Hands [text] to the peer's input-from-web. Throws [SendException] on a
+     * protocol answer (401 = PIN required, 403 = relay off, 502 = the token
+     * was rejected or input-from-web is not running).
+     */
+    suspend fun inputSend(
+        peer: DiscoveredDevice,
+        text: String,
+        pin: String? = null,
+    ): LsexInputResultDto {
+        pinFingerprint(peer)
+        val response = client.post("${base(peer)}${ProtocolConstants.PATH_LSEX_INPUT_SEND}") {
+            if (!pin.isNullOrEmpty()) parameter("pin", pin)
+            contentType(ContentType.Application.Json)
+            setBody(LsexInputSendDto(text))
+        }
+        if (!response.status.isSuccess()) {
+            throw SendException(response.status, "input-send failed: ${response.status}")
+        }
+        return response.body()
+    }
 
     /** POST /cancel for an in-flight session (best effort). */
     suspend fun cancel(peer: DiscoveredDevice, sessionId: String) {

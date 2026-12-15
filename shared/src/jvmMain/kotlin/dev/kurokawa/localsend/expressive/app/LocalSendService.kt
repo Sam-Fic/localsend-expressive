@@ -10,12 +10,15 @@ import dev.kurokawa.localsend.expressive.platform.platformDeviceModel
 import dev.kurokawa.localsend.expressive.platform.platformDeviceType
 import dev.kurokawa.localsend.expressive.protocol.DeviceType
 import dev.kurokawa.localsend.expressive.protocol.FileDto
+import dev.kurokawa.localsend.expressive.protocol.InputRemoteSettings
+import dev.kurokawa.localsend.expressive.protocol.LsexInputStatusDto
 import dev.kurokawa.localsend.expressive.protocol.ProtocolConstants
 import dev.kurokawa.localsend.expressive.protocol.RegisterDto
 import dev.kurokawa.localsend.expressive.protocol.generateRandomFingerprint
 import dev.kurokawa.localsend.expressive.randomAlias
 import dev.kurokawa.localsend.expressive.transfer.CertManager
 import dev.kurokawa.localsend.expressive.transfer.FingerprintTrustManager
+import dev.kurokawa.localsend.expressive.transfer.InputRelay
 import dev.kurokawa.localsend.expressive.transfer.ReceiveServer
 import dev.kurokawa.localsend.expressive.transfer.SendClient
 import dev.kurokawa.localsend.expressive.transfer.SendException
@@ -306,6 +309,56 @@ class LocalSendService : LocalSendController {
     override fun setWebShareFiles(files: List<PickedFile>) {
         _webShareFiles.value = files
     }
+
+    // ── input relay: phone text → this machine's input-from-web ───────────
+
+    override suspend fun inputStatus(
+        target: DiscoveredDevice,
+        pin: String?,
+    ): LsexInputStatusDto? = sendClient?.inputStatus(target, pin)
+
+    override suspend fun inputSettings(
+        target: DiscoveredDevice,
+        pin: String?,
+    ): InputRemoteSettings? = sendClient?.inputSettings(target, pin)
+
+    override suspend fun updateInputSettings(
+        target: DiscoveredDevice,
+        settings: InputRemoteSettings,
+        pin: String?,
+    ): InputRemoteSettings? = sendClient?.updateInputSettings(target, settings, pin)
+
+    override suspend fun sendInputText(
+        target: DiscoveredDevice,
+        text: String,
+        pin: String?,
+    ): InputSendOutcome {
+        val client = sendClient ?: return InputSendOutcome(ok = false, message = "network")
+        return try {
+            val result = client.inputSend(target, text, pin)
+            InputSendOutcome(ok = result.ok, message = result.error)
+        } catch (e: SendException) {
+            when (e.status.value) {
+                401 -> InputSendOutcome(ok = false, pinRequired = true)
+                // The relay is switched off on that machine.
+                403 -> InputSendOutcome(ok = false, message = "relayDisabled")
+                // Token rejected, or input-from-web is not running there.
+                502 -> InputSendOutcome(ok = false, message = "relayError")
+                else -> InputSendOutcome(ok = false, message = "network")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            InputSendOutcome(ok = false, message = "network")
+        }
+    }
+
+    override suspend fun testInputRelay(): Boolean = InputRelay { _settings.value }.ping()
+
+    override fun suggestInputRelay(): InputRelaySuggestion? =
+        InputRelay.readConfigFromDisk()?.let {
+            InputRelaySuggestion(it.url, it.token, it.hasPermanentToken)
+        }
 
     /** Network allow/block lists (settings): exact IPs or CIDR ranges. */
     fun ipAllowed(ip: String): Boolean {

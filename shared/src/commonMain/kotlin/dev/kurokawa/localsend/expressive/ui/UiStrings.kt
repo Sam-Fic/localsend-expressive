@@ -293,6 +293,56 @@ internal class UiStrings(private val values: Map<String, String>) {
     val thisDevice: String get() = v("thisDevice", "This device")
     val tapAvatarToChange: String get() = v("tapAvatarToChange", "tap the avatar to change it")
     val receivingLabel: String get() = v("receivingLabel", "Receiving")
+
+    // ── Input relay: phone text → a desktop's input-from-web ──
+    val inputFromWeb: String get() = v("inputFromWeb", "Type to computer")
+    val inputTarget: String get() = v("inputTarget", "Target computer")
+    val inputNoTarget: String get() = v("inputNoTarget", "No computer")
+    val inputPlaceholder: String get() = v("inputPlaceholder", "Type or dictate here…")
+    val inputSend: String get() = v("inputSend", "Type it")
+    val inputSent: String get() = v("inputSent", "Typed into %s")
+    val inputFailed: String get() = v("inputFailed", "Could not type into the computer")
+    val inputRelayDisabled: String get() = v("inputRelayDisabled", "Input relay is off on that computer")
+    val inputRelayError: String get() = v("inputRelayError", "input-from-web is not reachable on that computer")
+    val inputPinRequired: String get() = v("inputPinRequired", "That computer requires its PIN")
+    val inputNoDevices: String get() = v("inputNoDevices", "No computer is ready")
+    val inputNoDevicesNote: String get() = v(
+        "inputNoDevicesNote",
+        "1. On the computer: Settings → Desktop → turn on Input relay.\n" +
+            "2. Run input-from-web there (ideally with --permanent-link).\n" +
+            "3. Keep both devices on the same network, then refresh.",
+    )
+    val inputRefresh: String get() = v("inputRefresh", "Refresh")
+    val inputSettings: String get() = v("inputSettings", "Input settings")
+    val inputMethod: String get() = v("inputMethod", "Input method")
+    val inputMethodType: String get() = v("inputMethodType", "Type")
+    val inputMethodClipboard: String get() = v("inputMethodClipboard", "Clipboard")
+    val inputAutoPaste: String get() = v("inputAutoPaste", "Paste automatically")
+    val inputPasteKey: String get() = v("inputPasteKey", "Paste shortcut")
+    val inputAutoEnter: String get() = v("inputAutoEnter", "Press Enter after")
+    val inputVoiceSend: String get() = v("inputVoiceSend", "Send when I say \"send\"")
+    val inputSettingsRemoteNote: String get() = v(
+        "inputSettingsRemoteNote",
+        "These settings live in input-from-web on the computer; the web page and this screen share them.",
+    )
+    val inputRelay: String get() = v("inputRelay", "Input relay")
+    val inputRelayNote: String get() = v(
+        "inputRelayNote",
+        "Let this phone type into this computer through input-from-web",
+    )
+    val inputRelayUrl: String get() = v("inputRelayUrl", "input-from-web address")
+    val inputRelayUrlHint: String get() = v(
+        "inputRelayUrlHint",
+        "Leave empty to use this computer's LAN address on port 5123",
+    )
+    val inputRelayTokenHint: String get() = v("inputRelayTokenHint", "Security token (empty = none)")
+    val inputRelayReadConfig: String get() = v("inputRelayReadConfig", "Read config")
+    val inputRelaySaveTest: String get() = v("inputRelaySaveTest", "Save & test")
+    val inputRelayConnected: String get() = v("inputRelayConnected", "Connected to input-from-web")
+    val inputRelayUnreachable: String get() = v(
+        "inputRelayUnreachable",
+        "No answer — is input-from-web running?",
+    )
 }
 
 internal val EnStrings = UiStrings(emptyMap())
@@ -570,6 +620,37 @@ internal val EsStrings = UiStrings(mapOf(
     "thisDevice" to "Este dispositivo",
     "tapAvatarToChange" to "toca el avatar para cambiarlo",
     "receivingLabel" to "Recibiendo",
+    "inputFromWeb" to "Escribir al ordenador",
+    "inputTarget" to "Ordenador de destino",
+    "inputNoTarget" to "Sin ordenador",
+    "inputPlaceholder" to "Escribe o dicta aquí…",
+    "inputSend" to "Escribir",
+    "inputSent" to "Escrito en %s",
+    "inputFailed" to "No se pudo escribir en el ordenador",
+    "inputRelayDisabled" to "La retransmisión de entrada está desactivada en ese ordenador",
+    "inputRelayError" to "No se puede acceder a input-from-web en ese ordenador",
+    "inputPinRequired" to "Ese ordenador requiere su PIN",
+    "inputNoDevices" to "Ningún ordenador está listo",
+    "inputNoDevicesNote" to "1. En el ordenador: Ajustes → Escritorio → activa Retransmisión de entrada.\n2. Ejecuta input-from-web allí (mejor con --permanent-link).\n3. Mantén ambos dispositivos en la misma red y actualiza.",
+    "inputRefresh" to "Actualizar",
+    "inputSettings" to "Ajustes de entrada",
+    "inputMethod" to "Método de entrada",
+    "inputMethodType" to "Teclas",
+    "inputMethodClipboard" to "Portapapeles",
+    "inputAutoPaste" to "Pegar automáticamente",
+    "inputPasteKey" to "Atajo de pegado",
+    "inputAutoEnter" to "Pulsar Intro después",
+    "inputVoiceSend" to "Enviar al decir «enviar»",
+    "inputSettingsRemoteNote" to "Estos ajustes viven en input-from-web del ordenador; la página web y esta pantalla los comparten.",
+    "inputRelay" to "Retransmisión de entrada",
+    "inputRelayNote" to "Permite que este teléfono escriba en este ordenador mediante input-from-web",
+    "inputRelayUrl" to "Dirección de input-from-web",
+    "inputRelayUrlHint" to "Déjalo vacío para usar la dirección LAN de este ordenador en el puerto 5123",
+    "inputRelayTokenHint" to "Token de seguridad (vacío = ninguno)",
+    "inputRelayReadConfig" to "Leer configuración",
+    "inputRelaySaveTest" to "Guardar y probar",
+    "inputRelayConnected" to "Conectado a input-from-web",
+    "inputRelayUnreachable" to "Sin respuesta: ¿está input-from-web en ejecución?",
 ))
 
 private val UiStringsByCode: Map<String, UiStrings> = mapOf(
@@ -759,6 +840,37 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "serviceRunning" to "LSEx 正在运行", "serviceReady" to "已就绪，可在此网络收发文件",
         "stop" to "停止", "thisDevice" to "本设备", "tapAvatarToChange" to "点击头像即可更换",
         "receivingLabel" to "正在接收",
+        "inputFromWeb" to "输入到电脑",
+        "inputTarget" to "目标电脑",
+        "inputNoTarget" to "未选择电脑",
+        "inputPlaceholder" to "在此输入或语音听写…",
+        "inputSend" to "输入到电脑",
+        "inputSent" to "已输入到 %s",
+        "inputFailed" to "无法输入到电脑",
+        "inputRelayDisabled" to "那台电脑未开启输入中继",
+        "inputRelayError" to "那台电脑的 input-from-web 不可达",
+        "inputPinRequired" to "那台电脑需要 PIN",
+        "inputNoDevices" to "没有可用的电脑",
+        "inputNoDevicesNote" to "1. 电脑端：设置 → 桌面 → 开启「输入中继」。\n2. 在电脑上运行 input-from-web（建议加 --permanent-link）。\n3. 两台设备保持同一网络，然后点刷新。",
+        "inputRefresh" to "刷新",
+        "inputSettings" to "输入设置",
+        "inputMethod" to "输入方式",
+        "inputMethodType" to "逐字键入",
+        "inputMethodClipboard" to "剪贴板",
+        "inputAutoPaste" to "自动粘贴",
+        "inputPasteKey" to "粘贴快捷键",
+        "inputAutoEnter" to "自动回车",
+        "inputVoiceSend" to "说“发送”时自动发送",
+        "inputSettingsRemoteNote" to "这些设置保存在电脑端 input-from-web，网页与这里共用同一份。",
+        "inputRelay" to "输入中继",
+        "inputRelayNote" to "允许手机通过 input-from-web 向这台电脑输入文字",
+        "inputRelayUrl" to "input-from-web 地址",
+        "inputRelayUrlHint" to "留空 = 自动使用本机局域网地址 + 5123 端口",
+        "inputRelayTokenHint" to "安全令牌（留空 = 无）",
+        "inputRelayReadConfig" to "读取配置",
+        "inputRelaySaveTest" to "保存并测试",
+        "inputRelayConnected" to "已连接 input-from-web",
+        "inputRelayUnreachable" to "无响应——input-from-web 在运行吗？",
     )),
     "zh-HK" to UiStrings(mapOf(
         "accept" to "接受", "active" to "進行中", "add" to "新增",

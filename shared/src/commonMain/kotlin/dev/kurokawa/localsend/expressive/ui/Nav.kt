@@ -30,6 +30,13 @@ sealed interface AppRoute : NavKey {
     /** The full-screen content picker behind "add files". */
     @Serializable
     data object Picker : AppRoute
+
+    /**
+     * Phone-only input page: text typed (or dictated) here is relayed to a
+     * desktop LSEx and injected by that machine's input-from-web.
+     */
+    @Serializable
+    data object Input : AppRoute
 }
 
 /**

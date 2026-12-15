@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,13 +79,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -165,6 +165,7 @@ import dev.kurokawa.localsend.expressive.app.FavoriteDevice
 import dev.kurokawa.localsend.expressive.app.FileProgress
 import dev.kurokawa.localsend.expressive.app.HistoryEntry
 import dev.kurokawa.localsend.expressive.app.IncomingOffer
+import dev.kurokawa.localsend.expressive.app.InputSendOutcome
 import dev.kurokawa.localsend.expressive.app.LocalSendController
 import dev.kurokawa.localsend.expressive.app.OutboxFile
 import dev.kurokawa.localsend.expressive.app.OutboxJob
@@ -213,6 +214,8 @@ import dev.kurokawa.localsend.expressive.platform.sharedFilesFlow
 import dev.kurokawa.localsend.expressive.platform.supportsQuickShareTile
 import dev.kurokawa.localsend.expressive.platform.systemLanguageCode
 import dev.kurokawa.localsend.expressive.protocol.DeviceType
+import dev.kurokawa.localsend.expressive.protocol.InputRemoteSettings
+import dev.kurokawa.localsend.expressive.protocol.LsexInputStatusDto
 import dev.kurokawa.localsend.expressive.protocol.ProtocolConstants
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -243,6 +246,9 @@ import dev.kurokawa.localsend.expressive.theme.minusColorScheme
 import dev.kurokawa.localsend.expressive.theme.LocalSendExpressiveTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -471,6 +477,12 @@ internal fun AppScaffold(
     var showTransfers by remember { mutableStateOf(false) }
     /** Per-device transfer sheet target (identityKey to alias); null = unified. */
     var sheetDevice by remember { mutableStateOf<Pair<String, String>?>(null) }
+    /**
+     * Target handed from the Send page to the input page, so the user does
+     * not pick the same computer twice. Null = let the input page fall back
+     * to the last used device.
+     */
+    var inputPreferredKey by remember { mutableStateOf<String?>(null) }
     // Notification / Live Update tap (v0.12.4): open the WHOLE app
     // with the unified sheet on top, not a blank sheet activity.
     val openTransfersSignal by controller.openTransfersSignal.collectAsState()
@@ -601,6 +613,10 @@ internal fun AppScaffold(
                             controller.updateSettings(settings.copy(downloadApi = true))
                         }
                         openRoute(AppRoute.LinkShare)
+                    },
+                    onInputFromWeb = { preferred ->
+                        inputPreferredKey = preferred
+                        openRoute(AppRoute.Input)
                     },
                     onOpenPicker = { initial ->
                         pickerTab = initial
@@ -798,6 +814,14 @@ internal fun AppScaffold(
                     pickerTab = null
                     rootStack.removeLastOrNull()
                 },
+            )
+        }
+        entry<AppRoute.Input> {
+            InputPage(
+                controller = controller,
+                settings = settings,
+                preferredKey = inputPreferredKey,
+                onBack = { rootStack.removeLastOrNull() },
             )
         }
     }
@@ -1644,7 +1668,7 @@ internal fun HomeScreen(
                         )
                     }
                     if (connState.busy) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        ContainedLoadingIndicator()
                     }
                 }
             }
@@ -2155,7 +2179,7 @@ private fun AppsBrowser(
         }
         if (apps.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                LoadingIndicator(Modifier.size(40.dp))
+                ContainedLoadingIndicator()
             }
         } else {
             LazyColumn(
@@ -2560,7 +2584,7 @@ private fun MediaBrowser(
     val loaded = items
     when {
         loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            LoadingIndicator(Modifier.size(44.dp))
+            ContainedLoadingIndicator()
         }
         loaded.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(strings.nothingHereYet,
@@ -3046,7 +3070,7 @@ private fun FileBrowser(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                LoadingIndicator(Modifier.size(44.dp))
+                ContainedLoadingIndicator()
             }
             loaded.isEmpty() -> Box(
                 Modifier.fillMaxSize(),
@@ -5888,6 +5912,16 @@ internal fun SettingsScreen(
             }
         }
         entry<SettingsRoute.Desktop>(swipeDismiss = navSwipeDismiss) {
+            // Input relay drafts: the fields keep their own text so typing
+            // does not write settings (and restart nothing) per keystroke.
+            var relayUrlText by remember(settings.inputRelayUrl) {
+                mutableStateOf(settings.inputRelayUrl)
+            }
+            var relayTokenText by remember(settings.inputRelayToken) {
+                mutableStateOf(settings.inputRelayToken)
+            }
+            var relayTested by remember { mutableStateOf<Boolean?>(null) }
+            val relayScope = rememberCoroutineScope()
             SettingsPage(
                 header = { scrolled ->
                     PageHeader(strings.desktop, scrolled) { backStack.removeLastOrNull() }
@@ -5941,6 +5975,114 @@ internal fun SettingsScreen(
                             },
                         ),
                         keyPrefix = "s3",
+                    )
+                    // Input relay: a phone types here, this machine's
+                    // input-from-web does the keystrokes. Off by default —
+                    // it lets any device on the LAN type into the desktop.
+                    minusGroupItems(
+                        title = strings.inputRelay,
+                        rows = listOf(
+                            { index: Int, count: Int, _: RoundedCornerShape ->
+                                MinusSwitchRow(
+                                    index = index,
+                                    count = count,
+                                    icon = MaterialSymbols.Outlined.Edit,
+                                    title = strings.inputRelay,
+                                    subtitle = strings.inputRelayNote,
+                                    checked = settings.inputRelayEnabled,
+                                    onCheckedChange = {
+                                        controller.updateSettings(
+                                            settings.copy(inputRelayEnabled = it),
+                                        )
+                                    },
+                                )
+                            },
+                            { _: Int, _: Int, shape: RoundedCornerShape ->
+                                MinusTile(shape) {
+                                    Column(
+                                        Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        OutlinedTextField(
+                                            value = relayUrlText,
+                                            onValueChange = {
+                                                relayUrlText = it
+                                                relayTested = null
+                                            },
+                                            label = { Text(strings.inputRelayUrl) },
+                                            placeholder = { Text(strings.inputRelayUrlHint) },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        OutlinedTextField(
+                                            value = relayTokenText,
+                                            onValueChange = {
+                                                relayTokenText = it
+                                                relayTested = null
+                                            },
+                                            label = { Text(strings.inputRelayTokenHint) },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            LsexOutlinedButton(
+                                                onClick = {
+                                                    controller.suggestInputRelay()?.let { suggestion ->
+                                                        relayUrlText = suggestion.url
+                                                        relayTokenText = suggestion.token
+                                                        relayTested = null
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Text(
+                                                    strings.inputRelayReadConfig,
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text
+                                                        .style.TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            LsexButton(
+                                                onClick = {
+                                                    controller.updateSettings(
+                                                        settings.copy(
+                                                            inputRelayUrl = relayUrlText.trim(),
+                                                            inputRelayToken =
+                                                                relayTokenText.trim(),
+                                                        ),
+                                                    )
+                                                    relayScope.launch {
+                                                        relayTested = controller.testInputRelay()
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Text(
+                                                    strings.inputRelaySaveTest,
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text
+                                                        .style.TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            when (relayTested) {
+                                                true -> strings.inputRelayConnected
+                                                false -> strings.inputRelayUnreachable
+                                                null -> strings.inputRelayNote
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = when (relayTested) {
+                                                true -> MaterialTheme.colorScheme.tertiary
+                                                false -> MaterialTheme.colorScheme.error
+                                                null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
+                                }
+                            },
+                        ),
+                        keyPrefix = "s3-input",
                     )
                 }
             }
@@ -7395,7 +7537,7 @@ private fun OutboxFileRow(
                         )
                     }
                     TransferStatus.ACTIVE -> {
-                        LoadingIndicator(Modifier.size(20.dp))
+                        ContainedLoadingIndicator(Modifier.size(20.dp))
                         LsexIconButton(onClick = { controller.cancelSend() }) {
                             Icon(
                                 MaterialSymbols.Outlined.Close,
@@ -7874,6 +8016,11 @@ internal fun ShareScreen(
     onShowDeviceTransfers: (DiscoveredDevice) -> Unit = {},
     onShareViaLink: () -> Unit,
     /**
+     * Open the phone-only input page, carrying the device the user had
+     * selected (its identityKey) so the page does not ask twice.
+     */
+    onInputFromWeb: (preferredKey: String?) -> Unit = {},
+    /**
      * Open the full-screen content picker. The picker is a page of the ROOT
      * stack, not a dialog inside this screen: it has to slide in with the
      * navigation runtime's transition and be popped by the system back
@@ -8051,7 +8198,7 @@ internal fun ShareScreen(
         onRefresh = { controller.refreshDiscovery() },
         state = ptrState,
         indicator = {
-            PullToRefreshDefaults.Indicator(
+            PullToRefreshDefaults.LoadingIndicator(
                 state = ptrState,
                 isRefreshing = scanning,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -8066,6 +8213,25 @@ internal fun ShareScreen(
         LsexPageHeader(
             scrolled = pageListState.canScrollBackward,
             containerColor = pageBackground(),
+            actions = {
+                // Phones only: on a desktop this page would list other
+                // desktops, and typing locally is faster anyway.
+                if (platformDeviceType() == DeviceType.mobile) {
+                    LsexIconButton(onClick = {
+                        // Prefer the device the user just selected; it is the
+                        // strongest hint about where the text should land.
+                        val preferred = selectedFingerprints.firstOrNull()
+                            ?.let { fp -> devices.firstOrNull { it.fingerprint == fp } }
+                            ?.identityKey
+                        onInputFromWeb(preferred)
+                    }) {
+                        Icon(
+                            MaterialSymbols.Outlined.Edit,
+                            contentDescription = strings.inputFromWeb,
+                        )
+                    }
+                }
+            },
         ) { LsexWordmark() }
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
@@ -8193,7 +8359,7 @@ internal fun ShareScreen(
                     Modifier.padding(bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LoadingIndicator(Modifier.size(20.dp))
+                    ContainedLoadingIndicator(Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
                         strings.searching,
@@ -8806,6 +8972,7 @@ internal fun PickerScreen(
  * are staged locally and committed on Done (the folder is replaced by
  * its remaining files).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FolderContentsDialog(
     folder: StagedItem.FolderItem,
@@ -8824,7 +8991,7 @@ private fun FolderContentsDialog(
             val current = files
             when {
                 current == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp))
+                    ContainedLoadingIndicator(Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(strings.loading)
                 }
@@ -9033,7 +9200,7 @@ fun TransferSheet(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             if (textSend.active) {
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                                ContainedLoadingIndicator()
                             }
                             textSend.error?.let { error ->
                                 Text(
@@ -9760,4 +9927,487 @@ private fun AvatarPickerDialog(
             TextButton(onClick = onDismiss) { Text(strings.cancel) }
         },
     )
+}
+
+// ── Input page: phone text → a desktop's input-from-web (LSEx relay) ──────
+
+/**
+ * The phone's keyboard/microphone for another machine.
+ *
+ * Nothing is injected here: the text goes to the selected desktop's LSEx
+ * server, which relays it to the input-from-web running on that machine.
+ * The page is a session, not a one-shot form — sending clears the field but
+ * keeps the focus, the keyboard and the target, because the real use is
+ * dictating several messages in a row.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InputPage(
+    controller: LocalSendController,
+    settings: AppSettings,
+    preferredKey: String?,
+    onBack: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    val devices by controller.devices.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    // identityKey → relay status. Probing is concurrent: a sleeping peer
+    // eats its full ping timeout, and the page must not wait for it before
+    // listing the live one.
+    var statuses by remember { mutableStateOf<Map<String, LsexInputStatusDto>>(emptyMap()) }
+    var probing by remember { mutableStateOf(false) }
+    var probeGeneration by remember { mutableStateOf(0) }
+
+    var targetKey by remember { mutableStateOf<String?>(null) }
+    var text by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf<InputSendOutcome?>(null) }
+    var remote by remember { mutableStateOf<InputRemoteSettings?>(null) }
+    var pin by remember { mutableStateOf("") }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showTargets by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(probeGeneration, devices.map { it.identityKey }) {
+        probing = true
+        statuses = coroutineScope {
+            devices.map { device ->
+                async { device.identityKey to controller.inputStatus(device) }
+            }.awaitAll()
+                .mapNotNull { (key, status) -> status?.let { key to it } }
+                .toMap()
+        }
+        probing = false
+    }
+
+    val capable = devices.filter { statuses[it.identityKey]?.enabled == true }
+    val target = capable.firstOrNull { it.identityKey == targetKey }
+
+    // Land on a sensible target without asking: the device the user just
+    // selected on the Send page, then the last one used here, then whatever
+    // is available. The choice is persisted so the next visit is instant.
+    LaunchedEffect(capable.map { it.identityKey }, preferredKey) {
+        val current = targetKey?.takeIf { key -> capable.any { it.identityKey == key } }
+        if (current != null) return@LaunchedEffect
+        val next = preferredKey?.takeIf { key -> capable.any { it.identityKey == key } }
+            ?: settings.inputTargetKey.takeIf { key -> capable.any { it.identityKey == key } }
+            ?: capable.firstOrNull()?.identityKey
+        targetKey = next
+        if (next != null && next != settings.inputTargetKey) {
+            controller.updateSettings(settings.copy(inputTargetKey = next))
+        }
+    }
+
+    // Voice-command support needs the remote flag; fetch it once per target
+    // so the page can auto-send without opening the settings sheet first.
+    LaunchedEffect(target?.identityKey) {
+        if (target != null) focus.requestFocus()
+        remote = target?.let { controller.inputSettings(it, pin.ifEmpty { null }) }
+    }
+
+    fun sendNow(value: String) {
+        val peer = target ?: return
+        if (value.isBlank() || sending) return
+        scope.launch {
+            sending = true
+            val result = controller.sendInputText(peer, value, pin.ifEmpty { null })
+            sending = false
+            outcome = result
+            when {
+                result.ok -> {
+                    text = ""
+                    // Keep the keyboard up for the next line.
+                    focus.requestFocus()
+                }
+                result.pinRequired -> showPinDialog = true
+            }
+        }
+    }
+
+    // input-from-web's own dictation shortcuts: a trailing word triggers the
+    // action after a pause. Defaults match its built-in word lists.
+    val voiceEnabled = remote?.voiceSendEnabled == true
+    LaunchedEffect(text, voiceEnabled, sending, target?.identityKey) {
+        if (!voiceEnabled || text.isBlank() || sending) return@LaunchedEffect
+        delay(1500)
+        val trimmed = text.trimEnd()
+        val sendWord = listOf("send", "发送").firstOrNull { trimmed.endsWith(it) }
+        val clearWord = listOf("clear", "清除").firstOrNull { trimmed.endsWith(it) }
+        when {
+            clearWord != null -> text = ""
+            sendWord != null -> {
+                val payload = trimmed.dropLast(sendWord.length).trimEnd()
+                text = payload
+                if (payload.isNotBlank()) sendNow(payload)
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        LsexPageHeader(
+            scrolled = false,
+            containerColor = pageBackground(),
+            onBack = onBack,
+            actions = {
+                LsexOutlinedButton(
+                    onClick = { showTargets = true },
+                    enabled = capable.isNotEmpty(),
+                    modifier = Modifier.widthIn(max = 168.dp),
+                ) {
+                    Icon(MaterialSymbols.Outlined.Computer, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        target?.info?.alias ?: strings.inputNoTarget,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                LsexIconButton(
+                    onClick = { showSettings = true },
+                    enabled = target != null,
+                ) {
+                    Icon(
+                        MaterialSymbols.OutlinedFilled.Tune,
+                        contentDescription = strings.inputSettings,
+                    )
+                }
+            },
+        ) { LsexPageTitle(strings.inputFromWeb) }
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            if (capable.isEmpty()) {
+                InputTargetsEmptyCard(
+                    probing = probing,
+                    onRefresh = { probeGeneration++ },
+                )
+            } else {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .focusRequester(focus),
+                    placeholder = { Text(strings.inputPlaceholder) },
+                    minLines = 5,
+                )
+                val current = outcome
+                if (current != null) {
+                    val line = when {
+                        current.ok -> strings.inputSent.fill(target?.info?.alias ?: "")
+                        current.pinRequired -> strings.inputPinRequired
+                        current.message == "relayDisabled" -> strings.inputRelayDisabled
+                        current.message == "relayError" -> strings.inputRelayError
+                        else -> strings.inputFailed
+                    }
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (current.ok) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                LsexButton(
+                    onClick = { sendNow(text) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = text.isNotBlank() && !sending && target != null,
+                ) {
+                    if (sending) {
+                        ContainedLoadingIndicator(Modifier.size(18.dp))
+                    } else {
+                        Icon(MaterialSymbols.Outlined.Send, contentDescription = null)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(strings.inputSend)
+                }
+            }
+        }
+    }
+
+    if (showTargets) {
+        AlertDialog(
+            onDismissRequest = { showTargets = false },
+            title = { Text(strings.inputTarget) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    capable.forEach { device ->
+                        val selected = device.identityKey == targetKey
+                        val reachable = statuses[device.identityKey]?.reachable == true
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    targetKey = device.identityKey
+                                    outcome = null
+                                    if (device.identityKey != settings.inputTargetKey) {
+                                        controller.updateSettings(
+                                            settings.copy(inputTargetKey = device.identityKey),
+                                        )
+                                    }
+                                    showTargets = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                if (selected) {
+                                    MaterialSymbols.Outlined.Check_circle
+                                } else {
+                                    MaterialSymbols.Outlined.Computer
+                                },
+                                contentDescription = null,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(device.info.alias)
+                                if (!reachable) {
+                                    Text(
+                                        strings.inputRelayError,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTargets = false }) { Text(strings.close) }
+            },
+        )
+    }
+
+    if (showSettings && target != null) {
+        InputSettingsDialog(
+            controller = controller,
+            target = target,
+            pin = pin.ifEmpty { null },
+            onDismiss = { showSettings = false },
+            onLoaded = { remote = it },
+        )
+    }
+
+    if (showPinDialog) {
+        var pinDraft by remember { mutableStateOf(pin) }
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            title = { Text(strings.pin) },
+            text = {
+                OutlinedTextField(
+                    value = pinDraft,
+                    onValueChange = { pinDraft = it },
+                    singleLine = true,
+                    label = { Text(strings.pinHint) },
+                )
+            },
+            confirmButton = {
+                LsexButton(onClick = {
+                    pin = pinDraft
+                    showPinDialog = false
+                    // Re-run the last attempt with the PIN attached.
+                    sendNow(text)
+                }) { Text(strings.ok) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPinDialog = false }) { Text(strings.cancel) }
+            },
+        )
+    }
+}
+
+/** Setup card shown while no peer advertises the input relay. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InputTargetsEmptyCard(
+    probing: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    Surface(
+        shape = RoundedCornerShape(LsexCornerCard),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(MaterialSymbols.Outlined.Computer, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    strings.inputNoDevices,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Text(
+                strings.inputNoDevicesNote,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LsexOutlinedButton(onClick = onRefresh, enabled = !probing) {
+                    Icon(MaterialSymbols.Outlined.Refresh, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.inputRefresh)
+                }
+                if (probing) {
+                    Spacer(Modifier.width(12.dp))
+                    ContainedLoadingIndicator(Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * input-from-web's settings, edited through the desktop relay.
+ *
+ * Every change is written straight through: the phone does not keep a copy,
+ * so the web UI and the phone can never disagree.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InputSettingsDialog(
+    controller: LocalSendController,
+    target: DiscoveredDevice,
+    pin: String?,
+    onDismiss: () -> Unit,
+    onLoaded: (InputRemoteSettings?) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    var loaded by remember { mutableStateOf(false) }
+    var remote by remember { mutableStateOf<InputRemoteSettings?>(null) }
+    var failed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(target.identityKey, pin) {
+        remote = controller.inputSettings(target, pin)
+        loaded = true
+        onLoaded(remote)
+    }
+
+    fun save(next: InputRemoteSettings) {
+        remote = next
+        scope.launch {
+            val answer = controller.updateInputSettings(target, next, pin)
+            failed = answer == null
+            if (answer != null) {
+                remote = answer
+                onLoaded(answer)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.inputSettings) },
+        text = {
+            when {
+                !loaded -> ContainedLoadingIndicator()
+                remote == null -> Text(
+                    strings.inputRelayError,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                else -> {
+                    val current = remote!!
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            strings.inputMethod,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        ConnectedChoiceGroup(
+                            options = listOf(
+                                MaterialSymbols.Outlined.Edit to strings.inputMethodType,
+                                MaterialSymbols.Outlined.Content_copy to
+                                    strings.inputMethodClipboard,
+                            ),
+                            selectedIndex = if (current.method == "clipboard") 1 else 0,
+                            uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            onSelect = {
+                                save(current.copy(method = if (it == 1) "clipboard" else "type"))
+                            },
+                        )
+                        InputSwitchRow(
+                            title = strings.inputAutoPaste,
+                            checked = current.autoPaste,
+                        ) { save(current.copy(autoPaste = it)) }
+                        Text(
+                            strings.inputPasteKey,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        ConnectedChoiceGroup(
+                            options = listOf(
+                                MaterialSymbols.Outlined.Content_copy to "Ctrl+V",
+                                MaterialSymbols.Outlined.Content_copy to "Ctrl+Shift+V",
+                            ),
+                            selectedIndex = if (current.pasteKey.contains("shift", true)) 1 else 0,
+                            uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            onSelect = {
+                                save(
+                                    current.copy(
+                                        pasteKey = if (it == 1) "ctrl+shift+v" else "ctrl+v",
+                                    ),
+                                )
+                            },
+                        )
+                        InputSwitchRow(
+                            title = strings.inputAutoEnter,
+                            checked = current.autoPressEnter,
+                        ) { save(current.copy(autoPressEnter = it)) }
+                        InputSwitchRow(
+                            title = strings.inputVoiceSend,
+                            checked = current.voiceSendEnabled,
+                        ) { save(current.copy(voiceSendEnabled = it)) }
+                        Text(
+                            strings.inputSettingsRemoteNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (failed) {
+                            Text(
+                                strings.inputFailed,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(strings.done) }
+        },
+    )
+}
+
+@Composable
+private fun InputSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }

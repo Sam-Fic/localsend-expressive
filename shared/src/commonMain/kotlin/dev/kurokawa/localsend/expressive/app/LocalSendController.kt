@@ -4,6 +4,8 @@ import dev.kurokawa.localsend.expressive.LocalDevice
 import dev.kurokawa.localsend.expressive.discovery.DiscoveredDevice
 import dev.kurokawa.localsend.expressive.platform.PickedFile
 import dev.kurokawa.localsend.expressive.protocol.FileDto
+import dev.kurokawa.localsend.expressive.protocol.InputRemoteSettings
+import dev.kurokawa.localsend.expressive.protocol.LsexInputStatusDto
 import dev.kurokawa.localsend.expressive.protocol.RegisterDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +53,24 @@ data class IncomingOffer(
 ) {
     val totalSize: Long get() = files.sumOf { it.size }
 }
+
+/**
+ * Outcome of one input-relay send (phone text → desktop's input-from-web).
+ * [message] is a machine tag the UI maps to a string: "relayDisabled",
+ * "relayError", "network", or the relay's own error code.
+ */
+data class InputSendOutcome(
+    val ok: Boolean,
+    val pinRequired: Boolean = false,
+    val message: String? = null,
+)
+
+/** What the desktop settings page can pre-fill from input-from-web's config. */
+data class InputRelaySuggestion(
+    val url: String,
+    val token: String,
+    val hasPermanentToken: Boolean,
+)
 
 /** Observable state of an outgoing send session (M3). */
 data class SendState(
@@ -128,6 +148,40 @@ interface LocalSendController {
 
     /** Choose which picked files share-via-link serves. */
     fun setWebShareFiles(files: List<PickedFile>)
+
+    // ── Input relay: phone text → desktop's local input-from-web ──
+
+    /** Probe a peer's relay (null = not an LSEx peer / unreachable). */
+    suspend fun inputStatus(
+        target: DiscoveredDevice,
+        pin: String? = null,
+    ): LsexInputStatusDto? = null
+
+    /** The desktop's input-from-web settings, fetched through the relay. */
+    suspend fun inputSettings(
+        target: DiscoveredDevice,
+        pin: String? = null,
+    ): InputRemoteSettings? = null
+
+    /** Writes settings through the relay; null on failure. */
+    suspend fun updateInputSettings(
+        target: DiscoveredDevice,
+        settings: InputRemoteSettings,
+        pin: String? = null,
+    ): InputRemoteSettings? = null
+
+    /** Send [text] to be typed into the desktop's focused window. */
+    suspend fun sendInputText(
+        target: DiscoveredDevice,
+        text: String,
+        pin: String? = null,
+    ): InputSendOutcome = InputSendOutcome(ok = false, message = "network")
+
+    /** Desktop: is the local input-from-web reachable right now? */
+    suspend fun testInputRelay(): Boolean = false
+
+    /** Desktop: port/token suggestion read from input-from-web's config file. */
+    fun suggestInputRelay(): InputRelaySuggestion? = null
 
     /** Send [files] to [target]; pass [pin] when the peer asked for one (401). */
     fun sendFiles(target: DiscoveredDevice, files: List<PickedFile>, pin: String? = null)

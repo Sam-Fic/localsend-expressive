@@ -1,6 +1,7 @@
 package dev.kurokawa.localsend.expressive.protocol
 
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -121,6 +122,11 @@ data class LsexCapabilitiesDto(
     val chunkSize: Long = 1024L * 1024L,
     /** Extension version. */
     val version: String = "1",
+    /**
+     * LSEx extension: this peer relays text to a local input-from-web
+     * (see PATH_LSEX_INPUT_*). Phones filter the input target list on it.
+     */
+    val input: Boolean = false,
 )
 
 /** LSEx extension: how much of one file the receiver has safely staged. */
@@ -138,4 +144,43 @@ data class ChunkStatusDto(
 data class ReceiveOrderDto(
     /** File ids in the order the receiver wants them sent. */
     val fileIds: List<String> = emptyList(),
+)
+
+/** LSEx extension: answer to GET /api/lsex/v1/input-status. */
+@Serializable
+data class LsexInputStatusDto(
+    /** The desktop enabled the input relay in its settings. */
+    val enabled: Boolean = false,
+    /** The desktop could reach its local input-from-web (/ping). */
+    val reachable: Boolean = false,
+)
+
+/** LSEx extension: outcome of one input relay call. */
+@Serializable
+data class LsexInputResultDto(
+    val ok: Boolean = true,
+    /** Machine-readable failure: "token", "unreachable", "upstream:500", … */
+    val error: String? = null,
+)
+
+/** LSEx extension: body of POST /api/lsex/v1/input-send. */
+@Serializable
+data class LsexInputSendDto(
+    val text: String,
+)
+
+/**
+ * input-from-web's /settings payload. The field names are its snake_case
+ * wire format on purpose: the desktop relay forwards the JSON verbatim,
+ * so phone, desktop and input-from-web all speak the same document.
+ */
+@Serializable
+data class InputRemoteSettings(
+    /** "type" (keystrokes) or "clipboard". */
+    val method: String = "type",
+    @SerialName("auto_paste") val autoPaste: Boolean = false,
+    /** "ctrl+v" or "ctrl+shift+v". */
+    @SerialName("paste_key") val pasteKey: String = "ctrl+v",
+    @SerialName("auto_press_enter") val autoPressEnter: Boolean = false,
+    @SerialName("voice_send_enabled") val voiceSendEnabled: Boolean = true,
 )

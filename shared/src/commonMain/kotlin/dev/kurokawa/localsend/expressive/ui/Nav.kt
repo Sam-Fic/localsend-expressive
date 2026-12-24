@@ -32,8 +32,8 @@ sealed interface AppRoute : NavKey {
     data object Picker : AppRoute
 
     /**
-     * Phone-only input page: text typed (or dictated) here is relayed to a
-     * desktop LSEx and injected by that machine's input-from-web.
+     * Phone-only input page: text typed (or dictated) here is sent straight
+     * to the PC's input-from-web server, which does the keystroke injection.
      */
     @Serializable
     data object Input : AppRoute

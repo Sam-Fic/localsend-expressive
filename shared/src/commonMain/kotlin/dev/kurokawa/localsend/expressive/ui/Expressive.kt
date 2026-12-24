@@ -50,6 +50,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -410,20 +411,44 @@ fun LsexMenuItem(
     count: Int,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /**
+     * Non-null turns the row into a selectable menu item: the selected
+     * row is painted with the library's `SelectableDropdownMenuItem`
+     * defaults (tertiaryContainer container / onTertiaryContainer
+     * content — the app's selected family), instead of a plain action
+     * row that merely carries a check icon.
+     */
+    selected: Boolean? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    DropdownMenuItem(
-        onClick = onClick,
-        text = { Text(text) },
-        shape = lsexMenuItemShape(index = index, count = count),
-        modifier = modifier,
-        leadingIcon = leadingIcon,
-        // 1.13 renamed the morph overload's trailing slot: the plain item
-        // still calls it `trailingIcon`, the shaped one `trailingContent`.
-        trailingContent = trailingIcon,
-        enabled = enabled,
-    )
+    val shape = lsexMenuItemShape(index = index, count = count)
+    if (selected != null) {
+        SelectableDropdownMenuItem(
+            selected = selected,
+            onClick = onClick,
+            text = { Text(text) },
+            // Same concentric geometry in both states: a selected row
+            // must not switch to a different corner scale.
+            shapes = MenuDefaults.itemShapes(shape = shape, selectedShape = shape),
+            modifier = modifier,
+            leadingIcon = leadingIcon,
+            trailingContent = trailingIcon,
+            enabled = enabled,
+        )
+    } else {
+        DropdownMenuItem(
+            onClick = onClick,
+            text = { Text(text) },
+            shape = shape,
+            modifier = modifier,
+            leadingIcon = leadingIcon,
+            // 1.13 renamed the morph overload's trailing slot: the plain item
+            // still calls it `trailingIcon`, the shaped one `trailingContent`.
+            trailingContent = trailingIcon,
+            enabled = enabled,
+        )
+    }
 }
 
 // ── Expand / collapse ───────────────────────────────────────────────

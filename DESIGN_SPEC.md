@@ -53,9 +53,10 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 | 外层 | inset | 内层圆角 |
 |---|---|---|
 | 菜单气泡 36dp | 4dp（菜单项 inset） | `lsexInnerCorner(36, 4)` = **32dp** |
-| 列表行 36dp | 16dp（前导槽 inset `MinusLeadingChipInset`，水平） | 42dp 缩略图 → **20dp** |
+| 列表行 36dp | 16dp（前导槽 inset `MinusLeadingChipInset`，水平） | 40dp 缩略图 → **20dp**（= 半径，正圆） |
 | 卡片 36dp | 16dp（行内边距） | QR 底板 → **20dp** |
 | 设备卡 36dp | 8dp（头像槽 inset `DeviceCardAvatarInset`） | 56dp 圆形头像（同心，无内层圆角） |
+| 媒体列表行 36dp | 26dp（可见 inset：行尾 16dp + 48dp 触摸靶平移 4dp 后，20dp 外观距边 26dp） | `lsexInnerCorner(36, 26)` = **10dp** 圆形复选框（`LsexCheckbox`，与网格勾圆一致） |
 | 发送队列卡 36dp | 16dp（列内边距） | `OutboxFileRow` → **20dp** |
 
 > **水平 vs 垂直：** 缩略图这类"内容行内、垂直居中"的元素，只有水平 inset 能当参照——垂直方向它跟着行高走，没有一个半径能同时对齐两个 inset。所以公式只保证水平方向的同心，垂直方向靠居中。
@@ -73,7 +74,7 @@ internal fun lsexInnerCorner(outer: Dp, inset: Dp) = (outer - inset).coerceAtLea
 一行 36dp 圆角的前导处，角弧的**圆心**位于距行顶点 `(36, 36)` 处。要让一个圆形 chip 与该弧同心，就把 chip 的圆心也放在 `(36, 36)`：
 
 - 设置页 40dp chip：`inset = 36 − 40/2 = 16dp` → `MinusLeadingChipInset`
-- 42dp 缩略图：同样骑在这条弧上 → `ThumbnailCorner = lsexInnerCorner(36, 16)` = 20dp
+- 40dp 缩略图：同样骑在这条弧上 → `ThumbnailCorner = lsexInnerCorner(36, 16)` = 20dp = 半径 → 正圆
 - 设备卡 56dp avatar：`inset = 36 − 56/2 = 8dp` → `DeviceCardAvatarInset`（圆心正好落在弧心上）
 - "Your device" 卡 56dp avatar：卡角 36dp → 弧心 (36,36)。`padding(18)` + `offset(-10,-10)` 把 avatar 圆心从 (46,46) 移到 (36,36)，正好落在弧心上。
 
@@ -249,6 +250,8 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 - **启动不播动画、也不显示任何图形（2026-12-10，用户定案）**：开屏 = 一块主题底色，**什么都不画**。Android 系统的 splash 窗口无法关闭（12+ 强制存在），所以：`windowSplashScreenAnimatedIcon` 指向**空 drawable** `@drawable/splash_icon_empty`（删掉这条 item 不等于空白——系统会回退到 App 桌面图标），`windowSplashScreenAnimationDuration` 已删，`MainActivity` 用 `setOnExitAnimationListener { it.remove() }` 一刀切掉系统退场过渡；Compose 侧的 `SplashOverlay` 已整段删除（桌面端同样不播）。**别再加回任何形式的启动动画/静态 logo/"splash 停留等引擎"**——引擎 `start()` 已挪到 `Dispatchers.Default`，启动画面在第一帧绘出时即消失。
 
 > **选中态：** 颜色过渡由单一 float 进度 + lerp 驱动（见 §3.3）。**形状不跟着变**——圆角始终是 36dp，只有颜色/内容色在变；凡是靠"选中就变圆"的手法（旧的 DeviceCard 36→50dp 药丸）都已退役，它会让选中的卡比旁边的卡明显更圆。
+>
+> 唯一例外：**媒体网格的选中缩略图**四角从 36dp 收到 `MediaTileSelectedCorner`（`MediaTileBadgeInset + MediaTileBadgeSize / 2` = 6 + 11 = **17dp**），使四角弧与右上角 22dp 选中勾圆徽章同心（弧心 = 徽章圆心，距角 17dp）。
 
 ---
 

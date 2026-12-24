@@ -52,6 +52,7 @@ internal class UiStrings(private val values: Map<String, String>) {
     val cancel: String get() = v("cancel", "Cancel")
     val cancelSend: String get() = v("cancelSend", "Cancel send")
     val cancelThisSend: String get() = v("cancelThisSend", "Cancel this send")
+    val cancelled: String get() = v("cancelled", "Cancelled")
     val changeAvatar: String get() = v("changeAvatar", "Change avatar")
     val chooseFiles: String get() = v("chooseFiles", "Choose files")
     val chooseFolder: String get() = v("chooseFolder", "Choose folder")
@@ -60,7 +61,7 @@ internal class UiStrings(private val values: Map<String, String>) {
     val clear: String get() = v("clear", "Clear")
     val close: String get() = v("close", "Close")
     val colorScheme: String get() = v("colorScheme", "Color scheme")
-    val comingInFutureUpdate: String get() = v("comingInFutureUpdate", "Coming in a future update")
+    val completed: String get() = v("completed", "Completed")
     val connectLabel: String get() = v("connectLabel", "Connect")
     val connected: String get() = v("connected", "Connected")
     val connection: String get() = v("connection", "Connection")
@@ -79,7 +80,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val deviceName: String get() = v("deviceName", "Device name")
     val deviceNameAlias: String get() = v("deviceNameAlias", "Device name (alias)")
     val deviceType: String get() = v("deviceType", "Device type")
-    val devicesFindEachOther: String get() = v("devicesFindEachOther", "Devices on the same network find each other automatically.")
     val discard: String get() = v("discard", "Discard")
     val discoveryTimeout: String get() = v("discoveryTimeout", "Discovery timeout (seconds)")
     val dismiss: String get() = v("dismiss", "Dismiss")
@@ -87,7 +87,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val downloadApi: String get() = v("downloadApi", "Download API")
     val editText: String get() = v("editText", "Edit text")
     val encryptionHttps: String get() = v("encryptionHttps", "Encryption (HTTPS)")
-    val everyVersionWithNotes: String get() = v("everyVersionWithNotes", "Every version, with notes")
     val failed: String get() = v("failed", "Failed")
     val favorite: String get() = v("favorite", "Favorite")
     val favoriteDevices: String get() = v("favoriteDevices", "Favorite devices")
@@ -104,7 +103,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val hotspotIsOn: String get() = v("hotspotIsOn", "Hotspot is on")
     val hotspotSettings: String get() = v("hotspotSettings", "Hotspot settings")
     val ipAddressHint: String get() = v("ipAddressHint", "IP address (optionally IP:port)")
-    val inFileBrowser: String get() = v("inFileBrowser", "In the file browser")
     val installPackage: String get() = v("installPackage", "Install this package")
     val language: String get() = v("language", "Language")
     val linkSharing: String get() = v("linkSharing", "Link sharing")
@@ -127,7 +125,6 @@ internal class UiStrings(private val values: Map<String, String>) {
     val open: String get() = v("open", "Open")
     val openFile: String get() = v("openFile", "Open file")
     val openReleasesPage: String get() = v("openReleasesPage", "Open the releases page")
-    val opensShareSheetBluetooth: String get() = v("opensShareSheetBluetooth", "Opens the share sheet — pick Bluetooth")
     val otherDevicesCanFind: String get() = v("otherDevicesCanFind", "Other devices can find and send to you")
     val pin: String get() = v("pin", "PIN")
     val pinHint: String get() = v("pinHint", "PIN (empty = no PIN)")
@@ -138,18 +135,18 @@ internal class UiStrings(private val values: Map<String, String>) {
     val pause: String get() = v("pause", "Pause")
     val pausedChunkedNote: String get() = v("pausedChunkedNote", "Paused — chunked files continue where they stopped.")
     val photosVideosGalleryNote: String get() = v("photosVideosGalleryNote", "Photos and videos go to Pictures / Movies")
-    val pickDeviceFirst: String get() = v("pickDeviceFirst", "Pick a device first — the text goes to the selected device.")
+    val pickDeviceFirst: String get() = v("pickDeviceFirst", "Pick a device first.")
     val pickFilesToSend: String get() = v("pickFilesToSend", "Pick files to send")
     val pickFilesSystemPicker: String get() = v("pickFilesSystemPicker", "Pick files with the system picker")
     val playInSystemPlayer: String get() = v("playInSystemPlayer", "Play in the system player")
     val port: String get() = v("port", "Port")
     val preview: String get() = v("preview", "Preview")
     val quickSave: String get() = v("quickSave", "Quick Save")
-    val quickShare: String get() = v("quickShare", "Quick Share")
     val quickShareTile: String get() = v("quickShareTile", "Quick share tile")
     val receiveQueueOrder: String get() = v("receiveQueueOrder", "Receive queue order")
     val receiveViaLink: String get() = v("receiveViaLink", "Receive via link")
     val recheck: String get() = v("recheck", "Recheck")
+    val remove: String get() = v("remove", "Remove")
     val removeFavorite: String get() = v("removeFavorite", "Remove favorite")
     val removeFromHistory: String get() = v("removeFromHistory", "Remove from history")
     val rename: String get() = v("rename", "Rename")
@@ -159,6 +156,7 @@ internal class UiStrings(private val values: Map<String, String>) {
     val requirePin: String get() = v("requirePin", "Require PIN")
     val restart: String get() = v("restart", "Restart")
     val restartServerToApply: String get() = v("restartServerToApply", "Restart the server to apply")
+    val resumable: String get() = v("resumable", "Resumable")
     val resume: String get() = v("resume", "Resume")
     val retry: String get() = v("retry", "Retry")
     val retryAutomatically: String get() = v("retryAutomatically", "Retry automatically")
@@ -189,6 +187,9 @@ internal class UiStrings(private val values: Map<String, String>) {
     val sendToMultiple: String get() = v("sendToMultiple", "Send to multiple devices")
     val sendViaLink: String get() = v("sendViaLink", "Send via link")
     val sending: String get() = v("sending", "Sending")
+    val sentFilesSummary: String get() = v("sentFilesSummary", "Sent · %s files · %s")
+    val sentProgress: String get() = v("sentProgress", "%s of %s sent")
+    val sentProgressFailed: String get() = v("sentProgressFailed", "%s of %s sent · %s failed")
     val server: String get() = v("server", "Server")
     val setupConnection: String get() = v("setupConnection", "Setup your connection")
     val share: String get() = v("share", "Share")
@@ -197,11 +198,9 @@ internal class UiStrings(private val values: Map<String, String>) {
     val shareViaLink: String get() = v("shareViaLink", "Share via link")
     val shareViaLinkWebNote: String get() = v("shareViaLinkWebNote", "Share-via-link web page and uploads")
     val showHiddenFilesLabel: String get() = v("showHiddenFilesLabel", "Show hidden files")
-    val skipAcceptPromptEveryone: String get() = v("skipAcceptPromptEveryone", "Skip the accept prompt — for everyone,")
     val skipPromptWebUploads: String get() = v("skipPromptWebUploads", "Skip the prompt for files uploaded from the web page")
     val someFilesNeedAttention: String get() = v("someFilesNeedAttention", "Some files need attention — tap to review")
     val sort: String get() = v("sort", "Sort")
-    val splashAndMotion: String get() = v("splashAndMotion", "Splash and expressive motion")
     val stageForResending: String get() = v("stageForResending", "Stage for resending")
     val startWifiDirect: String get() = v("startWifiDirect", "Start Wi-Fi Direct")
     val startHotspot: String get() = v("startHotspot", "Start hotspot")
@@ -210,11 +209,11 @@ internal class UiStrings(private val values: Map<String, String>) {
     val stopWifiDirect: String get() = v("stopWifiDirect", "Stop Wi-Fi Direct")
     val stopHotspot: String get() = v("stopHotspot", "Stop hotspot")
     val storage: String get() = v("storage", "Storage")
-    val textStagedNote: String get() = v("textStagedNote", "Text is staged like a file — pick the devices above, then send to all of them.")
     val deviceAppearsNote: String get() = v("deviceAppearsNote", "The device appears in the list once it answers.")
     val folderNoFiles: String get() = v("folderNoFiles", "This folder has no files to send.")
     val folderEmpty: String get() = v("folderEmpty", "This folder is empty.")
     val transfer: String get() = v("transfer", "Transfer")
+    val transferComplete: String get() = v("transferComplete", "Transfer complete")
     val transfers: String get() = v("transfers", "Transfers")
     val troubleshootDiscovery: String get() = v("troubleshootDiscovery", "Troubleshoot discovery")
     val turnOn: String get() = v("turnOn", "Turn on")
@@ -224,6 +223,7 @@ internal class UiStrings(private val values: Map<String, String>) {
     val unknownDevice: String get() = v("unknownDevice", "Unknown device")
     val useDownloads: String get() = v("useDownloads", "Use Downloads")
     val verifyChecksums: String get() = v("verifyChecksums", "Verify checksums")
+    val waiting: String get() = v("waiting", "Waiting")
     val wallpaperColorsNote: String get() = v("wallpaperColorsNote", "Wallpaper colors for the brand theme")
     val wifiDirect: String get() = v("wifiDirect", "Wi-Fi Direct")
     val wifiDirectGroupOn: String get() = v("wifiDirectGroupOn", "Wi-Fi Direct group is on")
@@ -234,14 +234,15 @@ internal class UiStrings(private val values: Map<String, String>) {
     val type: String get() = v("type", "Type")
     val lastSeen: String get() = v("lastSeen", "Last seen")
     val address: String get() = v("address", "Address")
-    val shareAppIntro: String get() = v("shareAppIntro", "Send a friend the download link — LSEx is free and works with the official LocalSend app.")
     val copied: String get() = v("copied", "Copied")
     val active: String get() = v("active", "Active")
     val queued: String get() = v("queued", "Queued")
     val filesProgress: String get() = v("filesProgress", "%s/%s files")
+    val filesSummary: String get() = v("filesSummary", "%s files · %s")
     val savedCount: String get() = v("savedCount", "%s saved")
     val itemsCount: String get() = v("itemsCount", "%s items")
     val wantsToSend: String get() = v("wantsToSend", "%s wants to send")
+    val waitingToSend: String get() = v("waitingToSend", "%s waiting to send")
     val etaLabel: String get() = v("etaLabel", "ETA %s")
     val joinNetwork: String get() = v("joinNetwork", "Join “%s”")
     val messageFrom: String get() = v("messageFrom", "Message from %s")
@@ -258,13 +259,11 @@ internal class UiStrings(private val values: Map<String, String>) {
     val hotspotGroupSubtitle: String get() = v("hotspotGroupSubtitle", "Name, password and band for your hotspot")
     val anyoneCanOffer: String get() = v("anyoneCanOffer", "Anyone on the network can offer files")
     val folderItems: String get() = v("folderItems", "Folder · %s items")
-    val locationOffNote: String get() = v("locationOffNote", "Location is off — Android hides nearby networks and can block Wi-Fi Direct while it's off.")
-    val startHotspotNote: String get() = v("startHotspotNote", "Start a hotspot on this device — other devices join it and find you, no router needed.")
-    val hotspotAssignedNote: String get() = v("hotspotAssignedNote", "Android assigns the hotspot's name and password itself — regular apps can't choose them. Start the hotspot and the connection card shows the name and password that actually took effect, with a QR code to join.")
+    val locationOffNote: String get() = v("locationOffNote", "Location is off — Android hides nearby networks and may block Wi-Fi Direct.")
+    val hotspotAssignedNote: String get() = v("hotspotAssignedNote", "Android assigns the hotspot name and password itself — the connection card shows the ones that took effect.")
     val serveFilesNote: String get() = v("serveFilesNote", "Serve files to any browser on this network — no app needed on the other side.")
     val identityAnnouncedNote: String get() = v("identityAnnouncedNote", "Name, model and type are announced when the server starts")
     val quickTileNote: String get() = v("quickTileNote", "Add the LSEx tile from your Quick Settings panel editor to start a share in one tap.")
-    val advancedSectionsNote: String get() = v("advancedSectionsNote", "Show the advanced sections, like the official app")
     val quickSaveNote: String get() = v("quickSaveNote", "Skip the accept prompt — for everyone, or only for favorites.")
     val autoFinishNote: String get() = v("autoFinishNote", "Close the receive progress when a transfer ends")
     val verifyChecksumsNote: String get() = v("verifyChecksumsNote", "Reject files whose SHA-256 doesn't match")
@@ -291,29 +290,63 @@ internal class UiStrings(private val values: Map<String, String>) {
     val serviceReady: String get() = v("serviceReady", "Ready to send and receive files on this network")
     val stop: String get() = v("stop", "Stop")
     val thisDevice: String get() = v("thisDevice", "This device")
-    val tapAvatarToChange: String get() = v("tapAvatarToChange", "tap the avatar to change it")
     val receivingLabel: String get() = v("receivingLabel", "Receiving")
 
-    // ── Input relay: phone text → a desktop's input-from-web ──
+    // ── Input from web: phone text → the PC's input-from-web (direct HTTP) ──
     val inputFromWeb: String get() = v("inputFromWeb", "Type to computer")
-    val inputTarget: String get() = v("inputTarget", "Target computer")
-    val inputNoTarget: String get() = v("inputNoTarget", "No computer")
     val inputPlaceholder: String get() = v("inputPlaceholder", "Type or dictate here…")
     val inputSend: String get() = v("inputSend", "Type it")
-    val inputSent: String get() = v("inputSent", "Typed into %s")
+    val inputSending: String get() = v("inputSending", "Sending…")
     val inputFailed: String get() = v("inputFailed", "Could not type into the computer")
-    val inputRelayDisabled: String get() = v("inputRelayDisabled", "Input relay is off on that computer")
-    val inputRelayError: String get() = v("inputRelayError", "input-from-web is not reachable on that computer")
-    val inputPinRequired: String get() = v("inputPinRequired", "That computer requires its PIN")
-    val inputNoDevices: String get() = v("inputNoDevices", "No computer is ready")
-    val inputNoDevicesNote: String get() = v(
-        "inputNoDevicesNote",
-        "1. On the computer: Settings → Desktop → turn on Input relay.\n" +
-            "2. Run input-from-web there (ideally with --permanent-link).\n" +
-            "3. Keep both devices on the same network, then refresh.",
+    val inputClear: String get() = v("inputClear", "Clear text")
+    val inputPrev: String get() = v("inputPrev", "Previous entry")
+    val inputNext: String get() = v("inputNext", "Next entry")
+    val inputCharCount: String get() = v("inputCharCount", "%s chars")
+    val inputProbing: String get() = v("inputProbing", "Connecting…")
+    val inputServer: String get() = v("inputServer", "input-from-web server")
+    val inputServerNone: String get() = v("inputServerNone", "Not set up")
+    val inputServerAddress: String get() = v("inputServerAddress", "Server address")
+    val inputServerAddressHint: String get() = v(
+        "inputServerAddressHint",
+        "http://192.168.1.5:5123 — or paste the link it printed",
     )
-    val inputRefresh: String get() = v("inputRefresh", "Refresh")
+    val inputServerToken: String get() = v("inputServerToken", "Security token")
+    val inputServerTokenHint: String get() = v(
+        "inputServerTokenHint",
+        "Optional; taken from a pasted link",
+    )
+    val inputServerPasteNote: String get() = v(
+        "inputServerPasteNote",
+        "Pasting the full link from input-from-web fills both the address and the token.",
+    )
+    val inputServerSave: String get() = v("inputServerSave", "Save & connect")
+    val inputServerSetupTitle: String get() = v("inputServerSetupTitle", "Connect to input-from-web")
+    val inputServerSetupNote: String get() = v(
+        "inputServerSetupNote",
+        "1. Run input-from-web on the computer.\n" +
+            "2. Scan the QR code in its terminal, or enter the link it prints.\n" +
+            "3. Both devices on the same Wi-Fi.",
+    )
+    val inputScanQr: String get() = v("inputScanQr", "Scan the computer's QR code")
+    val inputScanInvalid: String get() = v(
+        "inputScanInvalid",
+        "That QR code isn't an input-from-web address",
+    )
+    val inputServerConnect: String get() = v("inputServerConnect", "Set up server")
+    val inputServerEdit: String get() = v("inputServerEdit", "Address & token")
+    val inputServerUnreachable: String get() = v(
+        "inputServerUnreachable",
+        "Can't reach input-from-web — is it running on the computer, on the same network?",
+    )
+    val inputServerTokenRejected: String get() = v(
+        "inputServerTokenRejected",
+        "input-from-web rejected the token — check the address and token",
+    )
     val inputSettings: String get() = v("inputSettings", "Input settings")
+    val inputSettingsFailed: String get() = v(
+        "inputSettingsFailed",
+        "Couldn't read input-from-web's settings",
+    )
     val inputMethod: String get() = v("inputMethod", "Input method")
     val inputMethodType: String get() = v("inputMethodType", "Type")
     val inputMethodClipboard: String get() = v("inputMethodClipboard", "Clipboard")
@@ -323,25 +356,7 @@ internal class UiStrings(private val values: Map<String, String>) {
     val inputVoiceSend: String get() = v("inputVoiceSend", "Send when I say \"send\"")
     val inputSettingsRemoteNote: String get() = v(
         "inputSettingsRemoteNote",
-        "These settings live in input-from-web on the computer; the web page and this screen share them.",
-    )
-    val inputRelay: String get() = v("inputRelay", "Input relay")
-    val inputRelayNote: String get() = v(
-        "inputRelayNote",
-        "Let this phone type into this computer through input-from-web",
-    )
-    val inputRelayUrl: String get() = v("inputRelayUrl", "input-from-web address")
-    val inputRelayUrlHint: String get() = v(
-        "inputRelayUrlHint",
-        "Leave empty to use this computer's LAN address on port 5123",
-    )
-    val inputRelayTokenHint: String get() = v("inputRelayTokenHint", "Security token (empty = none)")
-    val inputRelayReadConfig: String get() = v("inputRelayReadConfig", "Read config")
-    val inputRelaySaveTest: String get() = v("inputRelaySaveTest", "Save & test")
-    val inputRelayConnected: String get() = v("inputRelayConnected", "Connected to input-from-web")
-    val inputRelayUnreachable: String get() = v(
-        "inputRelayUnreachable",
-        "No answer — is input-from-web running?",
+        "These settings live on the computer; the web page and this screen share them.",
     )
 }
 
@@ -387,7 +402,7 @@ internal val EsStrings = UiStrings(mapOf(
     "clear" to "Borrar",
     "close" to "Cerrar",
     "colorScheme" to "Esquema de color",
-    "comingInFutureUpdate" to "Disponible en una actualización futura",
+
     "connectLabel" to "Conectar",
     "connected" to "Conectado",
     "connection" to "Conexión",
@@ -406,7 +421,7 @@ internal val EsStrings = UiStrings(mapOf(
     "deviceName" to "Nombre del dispositivo",
     "deviceNameAlias" to "Nombre del dispositivo (alias)",
     "deviceType" to "Tipo de dispositivo",
-    "devicesFindEachOther" to "Los dispositivos en la misma red se encuentran automáticamente.",
+
     "discard" to "Descartar",
     "discoveryTimeout" to "Tiempo de descubrimiento (segundos)",
     "dismiss" to "Descartar",
@@ -414,7 +429,7 @@ internal val EsStrings = UiStrings(mapOf(
     "downloadApi" to "API de descarga",
     "editText" to "Editar texto",
     "encryptionHttps" to "Cifrado (HTTPS)",
-    "everyVersionWithNotes" to "Todas las versiones, con notas",
+
     "failed" to "Falló",
     "favorite" to "Favorito",
     "favoriteDevices" to "Dispositivos favoritos",
@@ -431,7 +446,7 @@ internal val EsStrings = UiStrings(mapOf(
     "hotspotIsOn" to "El punto de acceso está activo",
     "hotspotSettings" to "Ajustes del punto de acceso",
     "ipAddressHint" to "Dirección IP (opcionalmente IP:puerto)",
-    "inFileBrowser" to "En el explorador de archivos",
+
     "installPackage" to "Instalar este paquete",
     "language" to "Idioma",
     "linkSharing" to "Compartir por enlace",
@@ -454,7 +469,7 @@ internal val EsStrings = UiStrings(mapOf(
     "open" to "Abrir",
     "openFile" to "Abrir archivo",
     "openReleasesPage" to "Abrir la página de versiones",
-    "opensShareSheetBluetooth" to "Abre el menú de compartir — elige Bluetooth",
+
     "otherDevicesCanFind" to "Otros dispositivos pueden encontrarte y enviarte archivos",
     "pin" to "PIN",
     "pinHint" to "PIN (vacío = sin PIN)",
@@ -465,14 +480,14 @@ internal val EsStrings = UiStrings(mapOf(
     "pause" to "Pausar",
     "pausedChunkedNote" to "En pausa — los archivos por partes continúan donde se detuvieron.",
     "photosVideosGalleryNote" to "Las fotos y videos van a Pictures / Movies",
-    "pickDeviceFirst" to "Elige primero un dispositivo — el texto va al dispositivo seleccionado.",
+    "pickDeviceFirst" to "Elige primero un dispositivo.",
     "pickFilesToSend" to "Elige archivos para enviar",
     "pickFilesSystemPicker" to "Elige archivos con el selector del sistema",
     "playInSystemPlayer" to "Reproducir en el reproductor del sistema",
     "port" to "Puerto",
     "preview" to "Vista previa",
     "quickSave" to "Guardado rápido",
-    "quickShare" to "Quick Share",
+
     "quickShareTile" to "Mosaico de Quick Share",
     "receiveQueueOrder" to "Orden de la cola de recepción",
     "receiveViaLink" to "Recibir por enlace",
@@ -524,11 +539,11 @@ internal val EsStrings = UiStrings(mapOf(
     "shareViaLink" to "Compartir por enlace",
     "shareViaLinkWebNote" to "Página web y subidas por enlace",
     "showHiddenFilesLabel" to "Mostrar archivos ocultos",
-    "skipAcceptPromptEveryone" to "Saltar la confirmación — para todos,",
+
     "skipPromptWebUploads" to "Saltar la confirmación para archivos subidos desde la web",
     "someFilesNeedAttention" to "Algunos archivos necesitan atención — toca para revisar",
     "sort" to "Ordenar",
-    "splashAndMotion" to "Pantalla de inicio y movimiento expresivo",
+
     "stageForResending" to "Preparar para reenviar",
     "startWifiDirect" to "Iniciar Wi-Fi Direct",
     "startHotspot" to "Iniciar punto de acceso",
@@ -537,7 +552,7 @@ internal val EsStrings = UiStrings(mapOf(
     "stopWifiDirect" to "Detener Wi-Fi Direct",
     "stopHotspot" to "Detener punto de acceso",
     "storage" to "Almacenamiento",
-    "textStagedNote" to "El texto se prepara como un archivo — elige los dispositivos arriba y envíalo a todos.",
+
     "deviceAppearsNote" to "El dispositivo aparece en la lista cuando responde.",
     "folderNoFiles" to "Esta carpeta no tiene archivos para enviar.",
     "folderEmpty" to "Esta carpeta está vacía.",
@@ -561,7 +576,7 @@ internal val EsStrings = UiStrings(mapOf(
     "type" to "Tipo",
     "lastSeen" to "Visto por última vez",
     "address" to "Dirección",
-    "shareAppIntro" to "Envíale a un amigo el enlace de descarga — LSEx es gratis y funciona con la app oficial de LocalSend.",
+
     "copied" to "Copiado",
     "active" to "Activos",
     "queued" to "En cola",
@@ -586,12 +601,12 @@ internal val EsStrings = UiStrings(mapOf(
     "anyoneCanOffer" to "Cualquiera en la red puede ofrecer archivos",
     "folderItems" to "Carpeta · %s elementos",
     "locationOffNote" to "La ubicación está desactivada — Android oculta las redes cercanas y puede bloquear Wi-Fi Direct mientras está desactivada.",
-    "startHotspotNote" to "Inicia un punto de acceso en este dispositivo — otros dispositivos se unen y te encuentran, sin necesidad de router.",
-    "hotspotAssignedNote" to "Android asigna el nombre y la contraseña del punto de acceso por sí mismo — las apps normales no pueden elegirlos. Inicia el punto de acceso y la tarjeta de conexión muestra el nombre y la contraseña que realmente se aplicaron, con un código QR para unirse.",
+
+    "hotspotAssignedNote" to "Android asigna el nombre y la contraseña del punto de acceso; la tarjeta de conexión muestra los que se aplicaron.",
     "serveFilesNote" to "Sirve archivos a cualquier navegador de esta red — no hace falta ninguna app en el otro lado.",
     "identityAnnouncedNote" to "El nombre, el modelo y el tipo se anuncian cuando el servidor se inicia",
     "quickTileNote" to "Añade el mosaico de LSEx desde el editor del panel de ajustes rápidos para compartir con un toque.",
-    "advancedSectionsNote" to "Muestra las secciones avanzadas, como la app oficial",
+
     "quickSaveNote" to "Salta la confirmación de recepción — para todos, o solo para favoritos.",
     "autoFinishNote" to "Cierra el progreso de recepción cuando termina una transferencia",
     "verifyChecksumsNote" to "Rechaza archivos cuyo SHA-256 no coincida",
@@ -618,22 +633,36 @@ internal val EsStrings = UiStrings(mapOf(
     "serviceReady" to "Listo para enviar y recibir archivos en esta red",
     "stop" to "Detener",
     "thisDevice" to "Este dispositivo",
-    "tapAvatarToChange" to "toca el avatar para cambiarlo",
+
     "receivingLabel" to "Recibiendo",
     "inputFromWeb" to "Escribir al ordenador",
-    "inputTarget" to "Ordenador de destino",
-    "inputNoTarget" to "Sin ordenador",
     "inputPlaceholder" to "Escribe o dicta aquí…",
     "inputSend" to "Escribir",
-    "inputSent" to "Escrito en %s",
+    "inputSending" to "Enviando…",
     "inputFailed" to "No se pudo escribir en el ordenador",
-    "inputRelayDisabled" to "La retransmisión de entrada está desactivada en ese ordenador",
-    "inputRelayError" to "No se puede acceder a input-from-web en ese ordenador",
-    "inputPinRequired" to "Ese ordenador requiere su PIN",
-    "inputNoDevices" to "Ningún ordenador está listo",
-    "inputNoDevicesNote" to "1. En el ordenador: Ajustes → Escritorio → activa Retransmisión de entrada.\n2. Ejecuta input-from-web allí (mejor con --permanent-link).\n3. Mantén ambos dispositivos en la misma red y actualiza.",
-    "inputRefresh" to "Actualizar",
+    "inputClear" to "Borrar texto",
+    "inputPrev" to "Entrada anterior",
+    "inputNext" to "Entrada siguiente",
+    "inputCharCount" to "%s caracteres",
+    "inputProbing" to "Conectando…",
+    "inputServer" to "Servidor input-from-web",
+    "inputServerNone" to "Sin configurar",
+    "inputServerAddress" to "Dirección del servidor",
+    "inputServerAddressHint" to "http://192.168.1.5:5123 — o pega el enlace que imprimió",
+    "inputServerToken" to "Token de seguridad",
+    "inputServerTokenHint" to "Opcional; se toma del enlace pegado",
+    "inputServerPasteNote" to "Pegar el enlace completo de input-from-web rellena la dirección y el token.",
+    "inputServerSave" to "Guardar y conectar",
+    "inputServerSetupTitle" to "Conectar con input-from-web",
+    "inputServerSetupNote" to "1. Ejecuta input-from-web en el ordenador.\n2. Escanea el código QR de la terminal o pega el enlace que imprime.\n3. Ambos dispositivos en la misma red Wi-Fi.",
+    "inputScanQr" to "Escanear el código QR del ordenador",
+    "inputScanInvalid" to "Ese código QR no es una dirección de input-from-web",
+    "inputServerConnect" to "Configurar servidor",
+    "inputServerEdit" to "Dirección y token",
+    "inputServerUnreachable" to "No se puede acceder a input-from-web: ¿está en ejecución en el ordenador y en la misma red?",
+    "inputServerTokenRejected" to "input-from-web rechazó el token: revisa la dirección y el token",
     "inputSettings" to "Ajustes de entrada",
+    "inputSettingsFailed" to "No se pudo leer la configuración de input-from-web",
     "inputMethod" to "Método de entrada",
     "inputMethodType" to "Teclas",
     "inputMethodClipboard" to "Portapapeles",
@@ -641,16 +670,7 @@ internal val EsStrings = UiStrings(mapOf(
     "inputPasteKey" to "Atajo de pegado",
     "inputAutoEnter" to "Pulsar Intro después",
     "inputVoiceSend" to "Enviar al decir «enviar»",
-    "inputSettingsRemoteNote" to "Estos ajustes viven en input-from-web del ordenador; la página web y esta pantalla los comparten.",
-    "inputRelay" to "Retransmisión de entrada",
-    "inputRelayNote" to "Permite que este teléfono escriba en este ordenador mediante input-from-web",
-    "inputRelayUrl" to "Dirección de input-from-web",
-    "inputRelayUrlHint" to "Déjalo vacío para usar la dirección LAN de este ordenador en el puerto 5123",
-    "inputRelayTokenHint" to "Token de seguridad (vacío = ninguno)",
-    "inputRelayReadConfig" to "Leer configuración",
-    "inputRelaySaveTest" to "Guardar y probar",
-    "inputRelayConnected" to "Conectado a input-from-web",
-    "inputRelayUnreachable" to "Sin respuesta: ¿está input-from-web en ejecución?",
+    "inputSettingsRemoteNote" to "Estos ajustes viven en el ordenador; la página web y esta pantalla los comparten.",
 ))
 
 private val UiStringsByCode: Map<String, UiStrings> = mapOf(
@@ -714,7 +734,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "nearbyDevices" to "附近的设备", "selection" to "已选内容", "readyToSend" to "准备发送",
         "history" to "历史", "searching" to "正在搜索设备…", "troubleshoot" to "故障排除",
         "accept" to "接受", "add" to "添加", "addIpAddress" to "添加 IP 地址",
-        "addDeviceByIp" to "按 IP 添加设备", "addFiles" to "添加文件", "addText" to "添加文本",
+        "addDeviceByIp" to "按 IP 添加设备", "addFiles" to "添加文件", "addText" to "添加",
         "advancedSettings" to "高级设置", "alwaysOnTop" to "窗口置顶", "animations" to "动画",
         "appearance" to "外观", "autoFinish" to "自动完成", "autoAcceptWebUploads" to "自动接受网页上传",
         "back" to "返回", "band" to "频段", "browseStorage" to "浏览你的存储",
@@ -723,7 +743,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "cancelThisSend" to "取消本次发送", "changeAvatar" to "更换头像", "chooseFiles" to "选择文件",
         "chooseFolder" to "选择文件夹", "chooseYourAvatar" to "选择你的头像",
         "chunkedTransfers" to "分块传输", "clear" to "清除", "close" to "关闭",
-        "colorScheme" to "配色方案", "comingInFutureUpdate" to "将在后续更新中推出",
+        "colorScheme" to "配色方案",
         "connectLabel" to "连接", "connected" to "已连接", "connection" to "连接",
         "copy" to "复制", "copyDownloadLink" to "复制下载链接",
         "copyText" to "复制文本", "createChecksums" to "创建校验和", "decline" to "拒绝",
@@ -731,18 +751,18 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "details" to "详细信息", "deviceInfo" to "设备信息", "deviceModel" to "设备型号",
         "deviceModelHint" to "设备型号（留空 = 自动）", "deviceName" to "设备名称",
         "deviceNameAlias" to "设备名称（别名）", "deviceType" to "设备类型",
-        "devicesFindEachOther" to "同一网络中的设备会自动互相发现。",
+
         "discard" to "放弃", "discoveryTimeout" to "发现超时（秒）", "dismiss" to "关闭",
         "done" to "完成", "downloadApi" to "下载接口（API）",
         "editText" to "编辑文本", "encryptionHttps" to "加密（HTTPS）",
-        "everyVersionWithNotes" to "所有版本，附更新说明", "failed" to "失败",
+        "failed" to "失败",
         "favorite" to "收藏", "favoriteDevices" to "收藏的设备", "favorites" to "收藏",
         "filter" to "筛选", "fingerprint" to "指纹", "general" to "通用", "grant" to "授予",
         "home" to "主页",
         "groupNamePasswordBand" to "群组名称、密码和频段", "hideSystem" to "隐藏系统设备",
         "historyLabel" to "历史记录", "hotspot" to "热点", "hotspotIsOn" to "热点已开启",
         "hotspotSettings" to "热点设置", "ipAddressHint" to "IP 地址（可选 IP:端口）",
-        "inFileBrowser" to "在文件管理器中", "installPackage" to "安装此安装包",
+        "installPackage" to "安装此安装包",
         "language" to "语言", "linkSharing" to "链接共享",
         "shareAppSubtitle" to "链接、蓝牙或发布页面",
         "loading" to "加载中…", "materialYou" to "Material You", "mediaAccessNeeded" to "需要媒体访问权限",
@@ -752,17 +772,17 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "nothingYetFinished" to "暂无内容——已完成的传输会显示在这里。", "ok" to "确定",
         "on" to "开启", "onlyForThisFolder" to "仅限此文件夹", "open" to "打开",
         "openFile" to "打开文件", "openReleasesPage" to "打开发布页面",
-        "opensShareSheetBluetooth" to "打开共享菜单——选择蓝牙",
+
         "otherDevicesCanFind" to "其他设备可以发现你并向你发送文件", "pin" to "PIN 码",
         "pinHint" to "PIN 码（留空 = 无 PIN）", "password" to "密码",
         "passwordHint" to "密码（留空 = 无 / 使用系统设置）", "paste" to "粘贴",
         "pasteFromClipboard" to "从剪贴板粘贴", "pause" to "暂停",
         "pausedChunkedNote" to "已暂停——分块文件会从停止处继续。",
         "photosVideosGalleryNote" to "照片和视频将保存到 Pictures / Movies",
-        "pickDeviceFirst" to "请先选择一台设备——文本将发送到所选设备。",
+        "pickDeviceFirst" to "请先选择一台设备",
         "pickFilesToSend" to "选择要发送的文件", "pickFilesSystemPicker" to "使用系统选择器选择文件",
         "playInSystemPlayer" to "在系统播放器中播放", "port" to "端口", "preview" to "预览",
-        "quickSave" to "自动保存", "quickShare" to "快速共享", "quickShareTile" to "快速共享磁贴",
+        "quickSave" to "自动保存", "quickShareTile" to "快速共享磁贴",
         "receiveQueueOrder" to "接收队列顺序", "receiveViaLink" to "通过链接接收",
         "recheck" to "重新检查", "removeFavorite" to "取消收藏", "removeFromHistory" to "从历史记录中移除",
         "rename" to "重命名", "renameEdit" to "重命名 / 编辑", "renameFile" to "重命名文件",
@@ -781,14 +801,14 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "setupConnection" to "配置你的连接", "share" to "共享", "shareLsex" to "共享 LSEx",
         "shareViaBluetooth" to "通过蓝牙共享", "shareViaLink" to "通过链接共享",
         "shareViaLinkWebNote" to "链接共享网页及上传", "showHiddenFilesLabel" to "显示隐藏文件",
-        "skipAcceptPromptEveryone" to "跳过接受提示——对所有设备，",
+
         "skipPromptWebUploads" to "跳过网页上传文件的提示",
         "someFilesNeedAttention" to "部分文件需要处理——点击查看",
-        "sort" to "排序", "splashAndMotion" to "启动画面与动效", "stageForResending" to "准备重新发送",
+        "sort" to "排序", "stageForResending" to "准备重新发送",
         "startWifiDirect" to "开启 Wi-Fi 直连", "startHotspot" to "开启热点",
         "startupPage" to "启动页面", "startupPageNote" to "应用启动时打开的标签页",
         "stopWifiDirect" to "关闭 Wi-Fi 直连", "stopHotspot" to "关闭热点", "storage" to "存储",
-        "textStagedNote" to "文本会像文件一样暂存——选择上方的设备，然后发送给它们。",
+
         "deviceAppearsNote" to "设备响应后会出现在列表中。",
         "folderNoFiles" to "此文件夹没有可发送的文件。", "folderEmpty" to "此文件夹为空。",
         "transfer" to "传输", "transfers" to "传输", "troubleshootDiscovery" to "排查设备发现问题",
@@ -799,7 +819,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "wifiDirectSettings" to "Wi-Fi 直连设置", "writeMessage" to "输入消息",
         "yourDevice" to "你的设备", "model" to "型号", "type" to "类型", "lastSeen" to "最近上线",
         "address" to "地址",
-        "shareAppIntro" to "把下载链接发给朋友——LSEx 免费且可与官方 LocalSend 应用互传。",
+
         "copied" to "已复制", "active" to "进行中", "queued" to "排队中",
         "filesProgress" to "%s/%s 个文件", "savedCount" to "已保存 %s 个",
         "itemsCount" to "%s 项", "wantsToSend" to "%s 想要发送", "etaLabel" to "预计 %s",
@@ -809,13 +829,13 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "totalFrom" to "共 %s · 来自 %s", "doneCount" to "已完成 · %s", "networks" to "网络",
         "hotspotGroupSubtitle" to "热点的名称、密码和频段", "anyoneCanOffer" to "网络中的任何人都可以提供文件",
         "folderItems" to "文件夹 · %s 项",
-        "locationOffNote" to "定位已关闭——Android 会在定位关闭时隐藏附近网络，并可能阻止 Wi-Fi 直连。",
-        "startHotspotNote" to "在本设备上开启热点——其他设备加入后即可发现你，无需路由器。",
-        "hotspotAssignedNote" to "热点名称和密码由 Android 自动分配——普通应用无法自行选择。开启热点后，连接卡片会显示实际生效的名称和密码，并提供加入用的二维码。",
+        "locationOffNote" to "定位已关闭——Android 会隐藏附近网络，并可能阻止 Wi-Fi 直连。",
+
+        "hotspotAssignedNote" to "名称和密码由 Android 分配，连接卡片会显示实际生效的那一组。",
         "serveFilesNote" to "向此网络中的任意浏览器提供文件——对方无需安装应用。",
         "identityAnnouncedNote" to "服务器启动时会广播名称、型号和类型",
         "quickTileNote" to "在快捷设置面板编辑器中添加 LSEx 磁贴，一键发起共享。",
-        "advancedSectionsNote" to "显示高级分区，与官方应用一致",
+
         "quickSaveNote" to "跳过接受提示——对所有设备，或仅对收藏设备。",
         "autoFinishNote" to "传输结束后关闭接收进度",
         "verifyChecksumsNote" to "拒绝 SHA-256 不匹配的文件",
@@ -838,22 +858,36 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "clearWebShareText" to "在你选择新文件之前，网页将没有可提供的文件。",
         "sendingTo" to "正在发送给 %s", "transferring" to "正在传输",
         "serviceRunning" to "LSEx 正在运行", "serviceReady" to "已就绪，可在此网络收发文件",
-        "stop" to "停止", "thisDevice" to "本设备", "tapAvatarToChange" to "点击头像即可更换",
+        "stop" to "停止", "thisDevice" to "本设备",
         "receivingLabel" to "正在接收",
         "inputFromWeb" to "输入到电脑",
-        "inputTarget" to "目标电脑",
-        "inputNoTarget" to "未选择电脑",
         "inputPlaceholder" to "在此输入或语音听写…",
         "inputSend" to "输入到电脑",
-        "inputSent" to "已输入到 %s",
+        "inputSending" to "发送中…",
         "inputFailed" to "无法输入到电脑",
-        "inputRelayDisabled" to "那台电脑未开启输入中继",
-        "inputRelayError" to "那台电脑的 input-from-web 不可达",
-        "inputPinRequired" to "那台电脑需要 PIN",
-        "inputNoDevices" to "没有可用的电脑",
-        "inputNoDevicesNote" to "1. 电脑端：设置 → 桌面 → 开启「输入中继」。\n2. 在电脑上运行 input-from-web（建议加 --permanent-link）。\n3. 两台设备保持同一网络，然后点刷新。",
-        "inputRefresh" to "刷新",
+        "inputClear" to "清除文本",
+        "inputPrev" to "上一条",
+        "inputNext" to "下一条",
+        "inputCharCount" to "%s 字",
+        "inputProbing" to "正在连接…",
+        "inputServer" to "input-from-web 服务器",
+        "inputServerNone" to "未配置",
+        "inputServerAddress" to "服务器地址",
+        "inputServerAddressHint" to "http://192.168.1.5:5123 —— 或粘贴程序打印的链接",
+        "inputServerToken" to "安全令牌",
+        "inputServerTokenHint" to "可留空；粘贴完整链接会自动填入",
+        "inputServerPasteNote" to "粘贴 input-from-web 打印的完整链接，会自动拆分地址和令牌。",
+        "inputServerSave" to "保存并连接",
+        "inputServerSetupTitle" to "连接 input-from-web",
+        "inputServerSetupNote" to "1. 在电脑上运行 input-from-web。\n2. 扫描终端里的二维码，或粘贴它打印的链接。\n3. 手机与电脑在同一 Wi-Fi。",
+        "inputScanQr" to "扫描电脑上的二维码",
+        "inputScanInvalid" to "这个二维码不是 input-from-web 的地址",
+        "inputServerConnect" to "配置服务器",
+        "inputServerEdit" to "地址与令牌",
+        "inputServerUnreachable" to "无法连接 input-from-web——确认电脑上的程序在运行且在同一网络",
+        "inputServerTokenRejected" to "input-from-web 拒绝了令牌——请检查地址和令牌",
         "inputSettings" to "输入设置",
+        "inputSettingsFailed" to "读取 input-from-web 的设置失败",
         "inputMethod" to "输入方式",
         "inputMethodType" to "逐字键入",
         "inputMethodClipboard" to "剪贴板",
@@ -861,21 +895,17 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "inputPasteKey" to "粘贴快捷键",
         "inputAutoEnter" to "自动回车",
         "inputVoiceSend" to "说“发送”时自动发送",
-        "inputSettingsRemoteNote" to "这些设置保存在电脑端 input-from-web，网页与这里共用同一份。",
-        "inputRelay" to "输入中继",
-        "inputRelayNote" to "允许手机通过 input-from-web 向这台电脑输入文字",
-        "inputRelayUrl" to "input-from-web 地址",
-        "inputRelayUrlHint" to "留空 = 自动使用本机局域网地址 + 5123 端口",
-        "inputRelayTokenHint" to "安全令牌（留空 = 无）",
-        "inputRelayReadConfig" to "读取配置",
-        "inputRelaySaveTest" to "保存并测试",
-        "inputRelayConnected" to "已连接 input-from-web",
-        "inputRelayUnreachable" to "无响应——input-from-web 在运行吗？",
+        "inputSettingsRemoteNote" to "设置保存在电脑端，与网页共用同一份。",
+        "cancelled" to "已取消", "completed" to "已完成", "filesSummary" to "%s 个文件 · %s",
+        "remove" to "移除", "resumable" to "可续传",
+        "sentFilesSummary" to "已发送 · %s 个文件 · %s",
+        "sentProgress" to "已发送 %s/%s", "sentProgressFailed" to "已发送 %s/%s · %s 失败",
+        "transferComplete" to "传输完成", "waiting" to "等待中", "waitingToSend" to "%s 个等待发送",
     )),
     "zh-HK" to UiStrings(mapOf(
         "accept" to "接受", "active" to "進行中", "add" to "新增",
         "addDeviceByIp" to "按 IP 新增裝置", "addFiles" to "新增檔案", "addIpAddress" to "新增 IP 地址",
-        "addText" to "新增文本", "address" to "地址", "advancedSectionsNote" to "顯示高級分區，與官方應用程式一致",
+        "addText" to "新增", "address" to "地址",
         "advancedSettings" to "高級設定", "alwaysOnTop" to "窗口置頂", "animations" to "動畫",
         "anyoneCanOffer" to "網絡中的任何人都可以提供檔案", "appearance" to "外觀", "autoAcceptWebUploads" to "自動接受網頁上傳",
         "autoFinish" to "自動完成", "autoFinishNote" to "傳輸結束後關閉接收進度", "autoRetryNote" to "失敗的傳送會自動退避並重試",
@@ -888,7 +918,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "clear" to "清除", "clearHistoryText" to "歷史記錄中的所有條目都將被移除。檔案本身仍保留在原處。", "clearHistoryTitle" to "清除歷史記錄？",
         "clearSelectionText" to "所有暫存的檔案和文本都將從已選內容中移除。", "clearSelectionTitle" to "清空已選內容？", "clearWebShareText" to "在你選擇新檔案之前，網頁將沒有可提供的檔案。",
         "clearWebShareTitle" to "停止共享這些檔案？", "close" to "關閉", "colorScheme" to "配色方案",
-        "comingInFutureUpdate" to "將在後續更新中推出", "connect" to "連接", "connectLabel" to "連接",
+        "connect" to "連接", "connectLabel" to "連接",
         "connected" to "已連接", "connection" to "連接", "copied" to "已複製",
         "copy" to "複製", "copyDownloadLink" to "複製下載連結",
         "copyText" to "複製文本", "createChecksums" to "創建校驗和", "createChecksumsNote" to "為每個傳送的檔案生成 SHA-256（大檔案較慢）",
@@ -896,19 +926,19 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "destinationFolderPath" to "目標資料夾路徑", "details" to "詳細資訊", "deviceAppearsNote" to "裝置回應後會出現在列表中。",
         "deviceInfo" to "裝置資訊", "deviceModel" to "裝置型號", "deviceModelHint" to "裝置型號（留空 = 自動）",
         "deviceName" to "裝置名稱", "deviceNameAlias" to "裝置名稱（別名）", "deviceType" to "裝置類型",
-        "devicesFindEachOther" to "同一網絡中的裝置會自動互相發現。", "discard" to "放棄", "discoveryTimeout" to "發現超時（秒）",
+        "discard" to "放棄", "discoveryTimeout" to "發現超時（秒）",
         "dismiss" to "關閉", "done" to "完成",
         "doneCount" to "已完成 · %s", "downloadApi" to "下載接口（API）", "editText" to "編輯文本",
-        "encryptionHttps" to "加密（HTTPS）", "etaLabel" to "預計 %s", "everyVersionWithNotes" to "所有版本，附更新說明",
+        "encryptionHttps" to "加密（HTTPS）", "etaLabel" to "預計 %s",
         "failed" to "失敗", "favorite" to "收藏", "favoriteDevices" to "收藏的裝置",
         "favorites" to "收藏", "filesProgress" to "%s/%s 個檔案", "filter" to "篩選",
         "fingerprint" to "指紋", "folderEmpty" to "此資料夾為空。", "folderItems" to "資料夾 · %s 項",
         "folderNoFiles" to "此資料夾沒有可傳送的檔案。", "general" to "通用", "grant" to "授予",
         "groupNamePasswordBand" to "群組名稱、密碼和頻段", "hideSystem" to "隱藏系統裝置", "history" to "歷史",
         "historyLabel" to "歷史記錄", "home" to "主頁", "hotspot" to "熱點",
-        "hotspotAssignedNote" to "熱點名稱和密碼由 Android 自動分配——普通應用程式無法自行選擇。開啟熱點後，連接卡片會顯示實際生效的名稱和密碼，並提供加入用的二維碼。", "hotspotGroupSubtitle" to "熱點的名稱、密碼和頻段", "hotspotIsOn" to "熱點已開啟",
+        "hotspotAssignedNote" to "名稱和密碼由 Android 分配，連線卡片會顯示實際生效的那一組。", "hotspotGroupSubtitle" to "熱點的名稱、密碼和頻段", "hotspotIsOn" to "熱點已開啟",
         "hotspotSettings" to "熱點設定", "httpsNote" to "自簽名證書，通過指紋校驗", "identityAnnouncedNote" to "伺服器啟動時會廣播名稱、型號和類型",
-        "inFileBrowser" to "在檔案管理員中", "installPackage" to "安裝此安裝包", "ipAddressHint" to "IP 地址（可選 IP:連接埠）",
+        "installPackage" to "安裝此安裝包", "ipAddressHint" to "IP 地址（可選 IP:連接埠）",
         "itemsCount" to "%s 項", "joinNetwork" to "加入“%s”", "language" to "語言",
         "lastSeen" to "最近可見", "linkSharing" to "連結共享",
         "loading" to "載入中…", "locationOffNote" to "定位已關閉——Android 會在定位關閉時隱藏附近網絡，並可能阻止 Wi-Fi 直連。", "materialYou" to "Material You",
@@ -920,14 +950,14 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "nothingHereYet" to "這裏還沒有內容。", "nothingTransferring" to "當前沒有正在傳輸的任務。", "nothingYetFinished" to "暫無內容——已完成的傳輸會顯示在這裏。",
         "ok" to "確定", "on" to "開啟", "onlyForThisFolder" to "僅限此資料夾",
         "open" to "開啟", "openFile" to "開啟檔案", "openReleasesPage" to "開啟發布頁面",
-        "opensShareSheetBluetooth" to "開啟共享菜單——選擇藍牙", "otherDevicesCanFind" to "其他裝置可以發現你並向你傳送檔案", "password" to "密碼",
+        "otherDevicesCanFind" to "其他裝置可以發現你並向你傳送檔案", "password" to "密碼",
         "passwordHint" to "密碼（留空 = 無 / 使用系統設定）", "passwordValue" to "密碼：%s", "paste" to "粘貼",
         "pasteFromClipboard" to "從剪貼簿粘貼", "pause" to "暫停", "pausedChunkedNote" to "已暫停——分塊檔案會從停止處繼續。",
-        "photosVideosGalleryNote" to "照片和影片將儲存到 Pictures / Movies", "pickDeviceFirst" to "請先選擇一台裝置——文本將傳送到所選裝置。", "pickFilesSystemPicker" to "使用系統選擇器選擇檔案",
+        "photosVideosGalleryNote" to "照片和影片將儲存到 Pictures / Movies", "pickDeviceFirst" to "請先選擇一台裝置", "pickFilesSystemPicker" to "使用系統選擇器選擇檔案",
         "pickFilesToSend" to "選擇要傳送的檔案", "pin" to "PIN 碼", "pinHint" to "PIN 碼（留空 = 無 PIN）",
         "playInSystemPlayer" to "在系統播放器中播放", "port" to "連接埠", "preview" to "預覽",
         "queued" to "排隊中", "quickSave" to "自動儲存", "quickSaveNote" to "跳過接受提示——對所有裝置，或僅對收藏裝置。",
-        "quickShare" to "快速共享", "quickShareTile" to "快速共享磁貼", "quickTileNote" to "在快捷設定面板編輯器中新增 LSEx 磁貼，一鍵發起共享。",
+        "quickShareTile" to "快速共享磁貼", "quickTileNote" to "在快捷設定面板編輯器中新增 LSEx 磁貼，一鍵發起共享。",
         "readyToSend" to "準備傳送", "receive" to "接收", "receiveQueueOrder" to "接收隊列順序",
         "receiveViaLink" to "通過連結接收", "receivingLabel" to "正在接收", "recheck" to "重新檢查",
         "removeFavorite" to "取消收藏", "removeFromHistory" to "從歷史記錄中移除", "rename" to "重命名",
@@ -947,15 +977,15 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "sendViaLink" to "通過連結傳送", "sending" to "正在傳送", "sendingTo" to "正在傳送給 %s",
         "serveFilesNote" to "向此網絡中的任意瀏覽器提供檔案——對方無需安裝應用程式。", "server" to "伺服器", "serviceReady" to "已就緒，可在此網絡收發檔案",
         "serviceRunning" to "LSEx 正在運行", "settings" to "設定", "setupConnection" to "配置你的連接",
-        "share" to "共享", "shareAppIntro" to "把下載連結發給朋友——LSEx 免費且可與官方 LocalSend 應用程式互傳。", "shareAppSubtitle" to "連結、藍牙或發佈頁面",
+        "share" to "共享", "shareAppSubtitle" to "連結、藍牙或發佈頁面",
         "shareLsex" to "共享 LSEx", "shareViaBluetooth" to "通過藍牙共享", "shareViaLink" to "通過連結共享",
         "shareViaLinkAutoAcceptNote" to "通過連結的上傳會跳過接受提示", "shareViaLinkWebNote" to "連結共享網頁及上傳", "showHiddenFilesLabel" to "顯示隱藏檔案",
-        "skipAcceptPromptEveryone" to "跳過接受提示——對所有裝置，", "skipPromptWebUploads" to "跳過網頁上傳檔案的提示", "someFilesNeedAttention" to "部分檔案需要處理——點擊查看",
-        "sort" to "排序", "splashAndMotion" to "啟動畫面與動效", "stageForResending" to "準備重新傳送",
-        "startHotspot" to "開啟熱點", "startHotspotNote" to "在本裝置上開啟熱點——其他裝置加入後即可發現你，無需路由器。", "startWifiDirect" to "開啟 Wi-Fi 直連",
+        "skipPromptWebUploads" to "跳過網頁上傳檔案的提示", "someFilesNeedAttention" to "部分檔案需要處理——點擊查看",
+        "sort" to "排序", "stageForResending" to "準備重新傳送",
+        "startHotspot" to "開啟熱點", "startWifiDirect" to "開啟 Wi-Fi 直連",
         "startupPage" to "啟動頁面", "startupPageNote" to "應用程式啟動時開啟的標籤頁", "stop" to "停止",
         "stopHotspot" to "關閉熱點", "stopWifiDirect" to "關閉 Wi-Fi 直連", "storage" to "儲存",
-        "tapAvatarToChange" to "點擊頭像即可更換", "textStagedNote" to "文本會像檔案一樣暫存——選擇上方的裝置，然後傳送給它們。",
+
         "textTo" to "傳送文本給 %s", "thisDevice" to "本裝置", "toDevice" to "傳送給 %s",
         "totalFrom" to "共 %s · 來自 %s", "tourHint" to "滑動顯示操作 · 雙擊移除", "transfer" to "傳輸",
         "transferring" to "正在傳輸", "transfers" to "傳輸", "troubleshoot" to "疑難排解",
@@ -965,11 +995,16 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "verifyChecksumsNote" to "拒絕 SHA-256 不匹配的檔案", "wallpaperColorsNote" to "品牌主題的壁紙取色", "wantsToDownloadFiles" to "%s · %s 想要下載你通過連結共享的檔案。",
         "wantsToSend" to "%s 想要傳送", "wifiDirect" to "Wi-Fi 直連", "wifiDirectGroupOn" to "Wi-Fi 直連群組已開啟",
         "wifiDirectSettings" to "Wi-Fi 直連設定", "writeMessage" to "輸入消息", "yourDevice" to "你的裝置",
+        "cancelled" to "已取消", "completed" to "已完成", "filesSummary" to "%s 個檔案 · %s",
+        "remove" to "移除", "resumable" to "可續傳",
+        "sentFilesSummary" to "已傳送 · %s 個檔案 · %s",
+        "sentProgress" to "已傳送 %s/%s", "sentProgressFailed" to "已傳送 %s/%s · %s 失敗",
+        "transferComplete" to "傳輸完成", "waiting" to "等待中", "waitingToSend" to "%s 個等待傳送",
     )),
     "zh-TW" to UiStrings(mapOf(
         "accept" to "接受", "active" to "進行中", "add" to "新增",
         "addDeviceByIp" to "按 IP 新增裝置", "addFiles" to "新增檔案", "addIpAddress" to "新增 IP 地址",
-        "addText" to "新增文本", "address" to "地址", "advancedSectionsNote" to "顯示高級分區，與官方應用程式一致",
+        "addText" to "新增", "address" to "地址",
         "advancedSettings" to "高級設定", "alwaysOnTop" to "窗口置頂", "animations" to "動畫",
         "anyoneCanOffer" to "網路中的任何人都可以提供檔案", "appearance" to "外觀", "autoAcceptWebUploads" to "自動接受網頁上傳",
         "autoFinish" to "自動完成", "autoFinishNote" to "傳輸結束後關閉接收進度", "autoRetryNote" to "失敗的傳送會自動退避並重試",
@@ -982,7 +1017,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "clear" to "清除", "clearHistoryText" to "歷史記錄中的所有條目都將被移除。檔案本身仍保留在原處。", "clearHistoryTitle" to "清除歷史記錄？",
         "clearSelectionText" to "所有暫存的檔案和文本都將從已選內容中移除。", "clearSelectionTitle" to "清空已選內容？", "clearWebShareText" to "在你選擇新檔案之前，網頁將沒有可提供的檔案。",
         "clearWebShareTitle" to "停止共享這些檔案？", "close" to "關閉", "colorScheme" to "配色方案",
-        "comingInFutureUpdate" to "將在後續更新中推出", "connect" to "連線", "connectLabel" to "連線",
+        "connect" to "連線", "connectLabel" to "連線",
         "connected" to "已連線", "connection" to "連線", "copied" to "已複製",
         "copy" to "複製", "copyDownloadLink" to "複製下載連結",
         "copyText" to "複製文本", "createChecksums" to "創建校驗和", "createChecksumsNote" to "為每個傳送的檔案生成 SHA-256（大檔案較慢）",
@@ -990,22 +1025,22 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "destinationFolderPath" to "目標資料夾路徑", "details" to "詳細資訊", "deviceAppearsNote" to "裝置回應後會出現在列表中。",
         "deviceInfo" to "裝置資訊", "deviceModel" to "裝置型號", "deviceModelHint" to "裝置型號（留空 = 自動）",
         "deviceName" to "裝置名稱", "deviceNameAlias" to "裝置名稱（別名）", "deviceType" to "裝置類型",
-        "devicesFindEachOther" to "同一網路中的裝置會自動互相發現。", "discard" to "放棄", "discoveryTimeout" to "發現超時（秒）",
+        "discard" to "放棄", "discoveryTimeout" to "發現超時（秒）",
         "dismiss" to "關閉", "done" to "完成",
         "doneCount" to "已完成 · %s", "downloadApi" to "下載接口（API）", "editText" to "編輯文本",
-        "encryptionHttps" to "加密（HTTPS）", "etaLabel" to "預計 %s", "everyVersionWithNotes" to "所有版本，附更新說明",
+        "encryptionHttps" to "加密（HTTPS）", "etaLabel" to "預計 %s",
         "failed" to "失敗", "favorite" to "收藏", "favoriteDevices" to "收藏的裝置",
         "favorites" to "收藏", "filesProgress" to "%s/%s 個檔案", "filter" to "篩選",
         "fingerprint" to "指紋", "folderEmpty" to "此資料夾為空。", "folderItems" to "資料夾 · %s 項",
         "folderNoFiles" to "此資料夾沒有可傳送的檔案。", "general" to "通用", "grant" to "授予",
         "groupNamePasswordBand" to "群組名稱、密碼和頻段", "hideSystem" to "隱藏系統裝置", "history" to "歷史",
         "historyLabel" to "歷史記錄", "home" to "主頁", "hotspot" to "熱點",
-        "hotspotAssignedNote" to "熱點名稱和密碼由 Android 自動分配——普通應用程式無法自行選擇。開啟熱點後，連線卡片會顯示實際生效的名稱和密碼，並提供加入用的二維碼。", "hotspotGroupSubtitle" to "熱點的名稱、密碼和頻段", "hotspotIsOn" to "熱點已開啟",
+        "hotspotAssignedNote" to "名稱和密碼由 Android 分配，連線卡片會顯示實際生效的那一組。", "hotspotGroupSubtitle" to "熱點的名稱、密碼和頻段", "hotspotIsOn" to "熱點已開啟",
         "hotspotSettings" to "熱點設定", "httpsNote" to "自簽名證書，通過指紋校驗", "identityAnnouncedNote" to "伺服器啟動時會廣播名稱、型號和類型",
-        "inFileBrowser" to "在檔案管理員中", "installPackage" to "安裝此安裝包", "ipAddressHint" to "IP 地址（可選 IP:連線埠）",
+        "installPackage" to "安裝此安裝包", "ipAddressHint" to "IP 地址（可選 IP:連線埠）",
         "itemsCount" to "%s 項", "joinNetwork" to "加入“%s”", "language" to "語言",
         "lastSeen" to "最近可見", "linkSharing" to "連結共享",
-        "loading" to "載入中…", "locationOffNote" to "定位已關閉——Android 會在定位關閉時隱藏附近網路，並可能阻止 Wi-Fi 直連。", "materialYou" to "Material You",
+        "loading" to "載入中…", "locationOffNote" to "定位已關閉——Android 會隱藏附近網路，並可能阻止 Wi-Fi 直連。", "materialYou" to "Material You",
         "mediaAccessNeeded" to "需要媒體訪問權限", "message" to "消息", "messageFrom" to "來自 %s 的消息",
         "minimizeToTray" to "最小化到托盤", "model" to "型號", "moreSendOptions" to "更多傳送選項",
         "multicastGroupLabel" to "組播組（留空 = 224.0.0.167）", "musicCount" to "音樂（%s）", "myAppsCount" to "我的應用程式（%s）",
@@ -1014,14 +1049,14 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "nothingHereYet" to "這裡還沒有內容。", "nothingTransferring" to "當前沒有正在傳輸的任務。", "nothingYetFinished" to "暫無內容——已完成的傳輸會顯示在這裡。",
         "ok" to "確定", "on" to "開啟", "onlyForThisFolder" to "僅限此資料夾",
         "open" to "開啟", "openFile" to "開啟檔案", "openReleasesPage" to "開啟發布頁面",
-        "opensShareSheetBluetooth" to "開啟共享菜單——選擇藍牙", "otherDevicesCanFind" to "其他裝置可以發現你並向你傳送檔案", "password" to "密碼",
+        "otherDevicesCanFind" to "其他裝置可以發現你並向你傳送檔案", "password" to "密碼",
         "passwordHint" to "密碼（留空 = 無 / 使用系統設定）", "passwordValue" to "密碼：%s", "paste" to "粘貼",
         "pasteFromClipboard" to "從剪貼簿粘貼", "pause" to "暫停", "pausedChunkedNote" to "已暫停——分塊檔案會從停止處繼續。",
-        "photosVideosGalleryNote" to "照片和影片將儲存到 Pictures / Movies", "pickDeviceFirst" to "請先選擇一臺裝置——文本將傳送到所選裝置。", "pickFilesSystemPicker" to "使用系統選擇器選擇檔案",
+        "photosVideosGalleryNote" to "照片和影片將儲存到 Pictures / Movies", "pickDeviceFirst" to "請先選擇一臺裝置", "pickFilesSystemPicker" to "使用系統選擇器選擇檔案",
         "pickFilesToSend" to "選擇要傳送的檔案", "pin" to "PIN 碼", "pinHint" to "PIN 碼（留空 = 無 PIN）",
         "playInSystemPlayer" to "在系統播放器中播放", "port" to "連線埠", "preview" to "預覽",
         "queued" to "排隊中", "quickSave" to "自動儲存", "quickSaveNote" to "跳過接受提示——對所有裝置，或僅對收藏裝置。",
-        "quickShare" to "快速共享", "quickShareTile" to "快速共享磁貼", "quickTileNote" to "在快捷設定面板編輯器中新增 LSEx 磁貼，一鍵發起共享。",
+        "quickShareTile" to "快速共享磁貼", "quickTileNote" to "在快捷設定面板編輯器中新增 LSEx 磁貼，一鍵發起共享。",
         "readyToSend" to "準備傳送", "receive" to "接收", "receiveQueueOrder" to "接收隊列順序",
         "receiveViaLink" to "通過連結接收", "receivingLabel" to "正在接收", "recheck" to "重新檢查",
         "removeFavorite" to "取消收藏", "removeFromHistory" to "從歷史記錄中移除", "rename" to "重命名",
@@ -1041,15 +1076,15 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "sendViaLink" to "通過連結傳送", "sending" to "正在傳送", "sendingTo" to "正在傳送給 %s",
         "serveFilesNote" to "向此網路中的任意瀏覽器提供檔案——對方無需安裝應用程式。", "server" to "伺服器", "serviceReady" to "已就緒，可在此網路收發檔案",
         "serviceRunning" to "LSEx 正在運行", "settings" to "設定", "setupConnection" to "配置你的連線",
-        "share" to "共享", "shareAppIntro" to "把下載連結發給朋友——LSEx 免費且可與官方 LocalSend 應用程式互傳。", "shareAppSubtitle" to "連結、藍牙或發佈頁面",
+        "share" to "共享", "shareAppSubtitle" to "連結、藍牙或發佈頁面",
         "shareLsex" to "共享 LSEx", "shareViaBluetooth" to "通過藍牙共享", "shareViaLink" to "通過連結共享",
         "shareViaLinkAutoAcceptNote" to "通過連結的上傳會跳過接受提示", "shareViaLinkWebNote" to "連結共享網頁及上傳", "showHiddenFilesLabel" to "顯示隱藏檔案",
-        "skipAcceptPromptEveryone" to "跳過接受提示——對所有裝置，", "skipPromptWebUploads" to "跳過網頁上傳檔案的提示", "someFilesNeedAttention" to "部分檔案需要處理——點擊查看",
-        "sort" to "排序", "splashAndMotion" to "啟動畫面與動效", "stageForResending" to "準備重新傳送",
-        "startHotspot" to "開啟熱點", "startHotspotNote" to "在本裝置上開啟熱點——其他裝置加入後即可發現你，無需路由器。", "startWifiDirect" to "開啟 Wi-Fi 直連",
+        "skipPromptWebUploads" to "跳過網頁上傳檔案的提示", "someFilesNeedAttention" to "部分檔案需要處理——點擊查看",
+        "sort" to "排序", "stageForResending" to "準備重新傳送",
+        "startHotspot" to "開啟熱點", "startWifiDirect" to "開啟 Wi-Fi 直連",
         "startupPage" to "啟動頁面", "startupPageNote" to "應用程式啟動時開啟的標籤頁", "stop" to "停止",
         "stopHotspot" to "關閉熱點", "stopWifiDirect" to "關閉 Wi-Fi 直連", "storage" to "儲存",
-        "tapAvatarToChange" to "點擊頭像即可更換", "textStagedNote" to "文本會像檔案一樣暫存——選擇上方的裝置，然後傳送給它們。",
+
         "textTo" to "傳送文本給 %s", "thisDevice" to "本裝置", "toDevice" to "傳送給 %s",
         "totalFrom" to "共 %s · 來自 %s", "tourHint" to "滑動顯示操作 · 雙擊移除", "transfer" to "傳輸",
         "transferring" to "正在傳輸", "transfers" to "傳輸", "troubleshoot" to "疑難排解",
@@ -1059,6 +1094,47 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "verifyChecksumsNote" to "拒絕 SHA-256 不匹配的檔案", "wallpaperColorsNote" to "品牌主題的壁紙取色", "wantsToDownloadFiles" to "%s · %s 想要下載你通過連結共享的檔案。",
         "wantsToSend" to "%s 想要傳送", "wifiDirect" to "Wi-Fi 直連", "wifiDirectGroupOn" to "Wi-Fi 直連群組已開啟",
         "wifiDirectSettings" to "Wi-Fi 直連設定", "writeMessage" to "輸入消息", "yourDevice" to "你的裝置",
+        "inputFromWeb" to "輸入到電腦",
+        "inputPlaceholder" to "在此輸入或語音聽寫…",
+        "inputSend" to "輸入到電腦",
+        "inputSending" to "傳送中…",
+        "inputFailed" to "無法輸入到電腦",
+        "inputClear" to "清除文字",
+        "inputPrev" to "上一則",
+        "inputNext" to "下一則",
+        "inputCharCount" to "%s 字",
+        "inputProbing" to "正在連線…",
+        "inputServer" to "input-from-web 伺服器",
+        "inputServerNone" to "未設定",
+        "inputServerAddress" to "伺服器位址",
+        "inputServerAddressHint" to "http://192.168.1.5:5123 —— 或貼上程式印出的連結",
+        "inputServerToken" to "安全令牌",
+        "inputServerTokenHint" to "可留空；貼上完整連結會自動填入",
+        "inputServerPasteNote" to "貼上 input-from-web 印出的完整連結，會自動拆出位址和令牌。",
+        "inputServerSave" to "儲存並連線",
+        "inputServerSetupTitle" to "連線 input-from-web",
+        "inputServerSetupNote" to "1. 在電腦上執行 input-from-web。\n2. 掃描終端機裡的二維碼，或貼上它印出的連結。\n3. 手機與電腦在同一個 Wi-Fi。",
+        "inputScanQr" to "掃描電腦上的二維碼",
+        "inputScanInvalid" to "這個二維碼不是 input-from-web 的位址",
+        "inputServerConnect" to "設定伺服器",
+        "inputServerEdit" to "位址與令牌",
+        "inputServerUnreachable" to "無法連線 input-from-web——確認電腦上的程式正在執行且在同一網路",
+        "inputServerTokenRejected" to "input-from-web 拒絕了令牌——請檢查位址和令牌",
+        "inputSettings" to "輸入設定",
+        "inputSettingsFailed" to "讀取 input-from-web 的設定失敗",
+        "inputMethod" to "輸入方式",
+        "inputMethodType" to "逐字鍵入",
+        "inputMethodClipboard" to "剪貼簿",
+        "inputAutoPaste" to "自動貼上",
+        "inputPasteKey" to "貼上快速鍵",
+        "inputAutoEnter" to "自動按 Enter",
+        "inputVoiceSend" to "說「傳送」時自動傳送",
+        "inputSettingsRemoteNote" to "設定保存在電腦端，與網頁共用同一份。",
+        "cancelled" to "已取消", "completed" to "已完成", "filesSummary" to "%s 個檔案 · %s",
+        "remove" to "移除", "resumable" to "可續傳",
+        "sentFilesSummary" to "已傳送 · %s 個檔案 · %s",
+        "sentProgress" to "已傳送 %s/%s", "sentProgressFailed" to "已傳送 %s/%s · %s 失敗",
+        "transferComplete" to "傳輸完成", "waiting" to "等待中", "waitingToSend" to "%s 個等待傳送",
     )),
 )
 

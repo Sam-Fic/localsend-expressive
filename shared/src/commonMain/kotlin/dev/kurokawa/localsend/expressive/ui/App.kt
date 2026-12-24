@@ -19,10 +19,12 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -52,6 +54,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -119,6 +123,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -156,6 +161,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -166,7 +172,9 @@ import dev.kurokawa.localsend.expressive.app.FileProgress
 import dev.kurokawa.localsend.expressive.app.HistoryEntry
 import dev.kurokawa.localsend.expressive.app.IncomingOffer
 import dev.kurokawa.localsend.expressive.app.InputSendOutcome
+import dev.kurokawa.localsend.expressive.app.InputServerState
 import dev.kurokawa.localsend.expressive.app.LocalSendController
+import dev.kurokawa.localsend.expressive.app.parseInputServer
 import dev.kurokawa.localsend.expressive.app.OutboxFile
 import dev.kurokawa.localsend.expressive.app.OutboxJob
 import dev.kurokawa.localsend.expressive.app.TransferStatus
@@ -215,7 +223,6 @@ import dev.kurokawa.localsend.expressive.platform.supportsQuickShareTile
 import dev.kurokawa.localsend.expressive.platform.systemLanguageCode
 import dev.kurokawa.localsend.expressive.protocol.DeviceType
 import dev.kurokawa.localsend.expressive.protocol.InputRemoteSettings
-import dev.kurokawa.localsend.expressive.protocol.LsexInputStatusDto
 import dev.kurokawa.localsend.expressive.protocol.ProtocolConstants
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -246,10 +253,8 @@ import dev.kurokawa.localsend.expressive.theme.minusColorScheme
 import dev.kurokawa.localsend.expressive.theme.LocalSendExpressiveTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -290,6 +295,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SearchBar
@@ -299,9 +305,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.window.Dialog
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.gesture.PredictiveBackHandler as NavPredictiveBackHandler
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import androidx.compose.ui.window.DialogProperties
 import dev.kurokawa.localsend.expressive.platform.ConnectivityPrefs
@@ -472,17 +480,17 @@ internal fun AppScaffold(
     fun openRoute(route: AppRoute) {
         if (rootStack.lastOrNull() != route) rootStack.add(route)
     }
+    // Settings' own stack is hoisted here (not owned by SettingsScreen) so the
+    // root can tell a Settings DETAIL page from the Settings tab itself and
+    // hide the shared bottom bar while a detail page is open. Keeping it here
+    // also survives tab switches, the multiple-back-stack convention: leaving
+    // the Settings tab and coming back restores the page you were on.
+    val settingsStack = rememberNavBackStack<SettingsRoute>(SettingsRoute.Root)
     /** Which tab the content picker opens on; null while it is closed. */
     var pickerTab by remember { mutableStateOf<ContentTab?>(null) }
     var showTransfers by remember { mutableStateOf(false) }
     /** Per-device transfer sheet target (identityKey to alias); null = unified. */
     var sheetDevice by remember { mutableStateOf<Pair<String, String>?>(null) }
-    /**
-     * Target handed from the Send page to the input page, so the user does
-     * not pick the same computer twice. Null = let the input page fall back
-     * to the last used device.
-     */
-    var inputPreferredKey by remember { mutableStateOf<String?>(null) }
     // Notification / Live Update tap (v0.12.4): open the WHOLE app
     // with the unified sheet on top, not a blank sheet activity.
     val openTransfersSignal by controller.openTransfersSignal.collectAsState()
@@ -528,9 +536,35 @@ internal fun AppScaffold(
     // not rewrite `tab` mid-flight. Dropping the pager drops all three.
     // `tab` is the single source of truth; the floating bar and the content
     // both read it.
-    // Hoisted so the Settings page keeps its scroll position when
-    // AnimatedContent disposes and recreates it across tab switches.
+    //
+    // State retention follows Android's multiple-back-stack model: switching
+    // tabs composes the destination out, but its saveable state (scroll
+    // position, expanded sections, …) is kept by the holder and restored on
+    // return. List states are hoisted explicitly as well so re-tapping the
+    // current tab can scroll it back to the top.
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val homeListState = rememberLazyListState()
+    val shareListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    /**
+     * Standard bottom-navigation select behaviour: a different destination
+     * swaps the content; the already-selected one scrolls its list to the top.
+     */
+    fun selectTab(next: MainTab) {
+        if (next != tab) {
+            tab = next
+            return
+        }
+        scope.launch {
+            when (next) {
+                MainTab.Home -> homeListState.animateScrollToItem(0)
+                MainTab.Share -> shareListState.animateScrollToItem(0)
+                MainTab.Settings -> settingsListState.animateScrollToItem(0)
+            }
+        }
+    }
 
     // A root Surface, not just a background paint: the Surface is what
     // provides LocalContentColor (onBackground) to bare Texts. Without
@@ -570,30 +604,51 @@ internal fun AppScaffold(
             effects = rootEffects,
         ) {
         entry<AppRoute.Root>(swipeDismiss = NavSwipeDirection.None) {
+        // Android bottom-navigation convention: back from a non-start tab
+        // returns to the start destination (Home); only back on Home leaves
+        // the app. Registered on the shared navigation-event dispatcher
+        // BEFORE the tab content, so a detail page inside Settings (composed
+        // later, hence higher priority) still handles back itself first.
+        NavPredictiveBackHandler(
+            enabled = tab != MainTab.Home,
+            onProgress = { events -> events.collect { } },
+            onCommit = { tab = MainTab.Home },
+            onCancel = {},
+        )
         val content: @Composable () -> Unit = {
             // Discrete destination swap (the official bottom-navigation
             // pattern): the selected pane is composed, the others are not.
-            // A quiet crossfade keeps the switch from feeling abrupt without
-            // reintroducing a second full page sliding through an offscreen
-            // layer. State that must survive a switch is hoisted above
-            // (`settingsListState`) or retained by the page itself.
+            // Material 3's fade-through motion: the outgoing pane fades out
+            // while the incoming one fades and scales in. Each pane's
+            // saveable state is kept across the switch by the holder above.
             AnimatedContent(
                 targetState = tab,
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = {
+                    (
+                        fadeIn(tween(210, delayMillis = 90)) +
+                            scaleIn(
+                                animationSpec = tween(210, delayMillis = 90),
+                                initialScale = 0.92f,
+                            )
+                    ) togetherWith fadeOut(tween(90))
+                },
                 label = "mainTabContent",
             ) { current ->
+              saveableStateHolder.SaveableStateProvider(current.name) {
                 when (current) {
                 MainTab.Home -> HomeScreen(
                     controller = controller,
                     settings = settings,
                     local = local,
                     connectivity = connectivity,
+                    listState = homeListState,
                     onReceiveViaLink = { openRoute(AppRoute.LinkShare) },
                     onGoToShare = { tab = MainTab.Share },
                 )
                 MainTab.Share -> ShareScreen(
                     controller = controller,
                     settings = settings,
+                    listState = shareListState,
                     staged = staged,
                     onStagedChange = { staged = it },
                     selectedFingerprints = selectedFingerprints,
@@ -614,10 +669,7 @@ internal fun AppScaffold(
                         }
                         openRoute(AppRoute.LinkShare)
                     },
-                    onInputFromWeb = { preferred ->
-                        inputPreferredKey = preferred
-                        openRoute(AppRoute.Input)
-                    },
+                    onInputFromWeb = { openRoute(AppRoute.Input) },
                     onOpenPicker = { initial ->
                         pickerTab = initial
                         openRoute(AppRoute.Picker)
@@ -627,35 +679,10 @@ internal fun AppScaffold(
                     controller = controller,
                     settings = settings,
                     listState = settingsListState,
-                    // The Settings tab owns its bar on phones (see the
-                    // note in the phone host): pill + bar ride the page's
-                    // root so a detail page covers them. Wide windows
-                    // navigate with the rail, not a bottom bar.
-                    bottomBar = if (wide) {
-                        {}
-                    } else {
-                        {
-                            GlobalTransferPillHost(
-                                controller = controller,
-                                onClick = {
-                                    sheetDevice = null
-                                    showTransfers = true
-                                },
-                                onResumeDevice = { identity, alias ->
-                                    sheetDevice = identity to alias
-                                    showTransfers = true
-                                },
-                            )
-                            LsexNavBar(
-                                tab = tab,
-                                sendLabel = strings.send,
-                                settingsLabel = strings.settings,
-                                onSelect = { tab = it },
-                            )
-                        }
-                    },
+                    backStack = settingsStack,
                 )
                 }
+              }
             }
         }
         if (wide) {
@@ -692,7 +719,7 @@ internal fun AppScaffold(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         LsexSideNavBar(
                             tab = tab,
-                            onSelect = { tab = it },
+                            onSelect = { selectTab(it) },
                         )
                     }
                 }
@@ -713,7 +740,8 @@ internal fun AppScaffold(
                         controller = controller,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(20.dp),
+                            .padding(20.dp)
+                            .widthIn(max = 440.dp),
                         onClick = {
                             sheetDevice = null
                             showTransfers = true
@@ -737,29 +765,40 @@ internal fun AppScaffold(
             // painting its own strip is what makes the bar read as one
             // surface with the system bar. Every screen in this pager
             // starts with a pinned band, so nothing is left uncovered.
+            // One persistent bar for the three top-level destinations. It is
+            // hidden (with the standard hide animation) only while a DETAIL
+            // page of the Settings stack is open, where the bar would be
+            // covered anyway. This mirrors Material's Scaffold pattern:
+            // bottom navigation is top-level chrome, not something each page
+            // composes for itself.
+            val showBottomBar = tab != MainTab.Settings || settingsStack.size <= 1
             Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
                     LocalPageBackground provides MaterialTheme.colorScheme.background,
                 ) {
                     content()
                 }
-                // The bar is composed here for every tab EXCEPT Settings:
-                // the Settings pages are pushed inside the page, and its
-                // bar is part of that page's root (see SettingsPage), so
-                // a detail page covers the bar with the standard slide
-                // instead of the bar vanishing mid-transition.
-                if (tab != MainTab.Settings) {
+                AnimatedVisibility(
+                    visible = showBottomBar,
+                    enter = fadeIn(tween(180)) +
+                        slideInVertically(tween(220)) { it / 2 },
+                    exit = fadeOut(tween(120)) +
+                        slideOutVertically(tween(160)) { it / 2 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                ) {
                     Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter),
+                        Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        // The transfer pill sits above the bar, sized by
-                        // its own content.
+                        // The transfer pill sits above the bar, inset from
+                        // the screen edges like the page content.
                         GlobalTransferPillHost(
                             controller = controller,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp),
                             onClick = {
                                 sheetDevice = null
                                 showTransfers = true
@@ -776,7 +815,7 @@ internal fun AppScaffold(
                             tab = tab,
                             sendLabel = strings.send,
                             settingsLabel = strings.settings,
-                            onSelect = { tab = it },
+                            onSelect = { selectTab(it) },
                         )
                     }
                 }
@@ -819,8 +858,6 @@ internal fun AppScaffold(
         entry<AppRoute.Input> {
             InputPage(
                 controller = controller,
-                settings = settings,
-                preferredKey = inputPreferredKey,
                 onBack = { rootStack.removeLastOrNull() },
             )
         }
@@ -1185,6 +1222,7 @@ internal fun HomeScreen(
     connectivity: ConnectivityController,
     onReceiveViaLink: () -> Unit,
     onGoToShare: () -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val strings = LocalStrings.current
     val connState by connectivity.state.collectAsState()
@@ -1221,15 +1259,14 @@ internal fun HomeScreen(
     // The wordmark is this page's title band: pinned above the list
     // rather than riding in it, so it holds its place while the page
     // scrolls and only raises a hairline once content moves under it.
-    val pageListState = rememberLazyListState()
     Column(Modifier.fillMaxSize()) {
         LsexPageHeader(
-            scrolled = pageListState.canScrollBackward,
+            scrolled = listState.canScrollBackward,
             containerColor = pageBackground(),
         ) { LsexWordmark() }
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
-            state = pageListState,
+            state = listState,
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp,
             ),
@@ -2165,6 +2202,10 @@ private fun AppsBrowser(
             },
             expanded = false,
             onExpandedChange = {},
+            // The page header already consumes the status-bar inset; the
+            // SearchBar's own default would add it a second time as a blank
+            // band above the field.
+            windowInsets = WindowInsets(0, 0, 0, 0),
             modifier = Modifier.fillMaxWidth(),
         ) {}
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2194,19 +2235,28 @@ private fun AppsBrowser(
                         bundles[app.packageName]?.handle ?: app.apkHandle
                     val checked = "file:$effectiveHandle" in stagedIds ||
                         "file:${app.apkHandle}" in stagedIds
+                    // Checked rows round out to a standalone 36dp tile,
+                    // same as the other picker tabs.
+                    val resting = if (checked) {
+                        RoundedCornerShape(LsexCornerCard)
+                    } else {
+                        historyTileShape(index, visible.size)
+                    }
                     LsexSegmentedItem(
                         index = index,
                         count = visible.size,
                         selected = checked,
+                        shapesOverride = minusRowShapes(resting = resting),
                         onClick = { toggleApp(app) },
                         leading = {
                             AppIcon(app.packageName, Modifier.size(42.dp))
                         },
                         supporting = { Text(formatSize(app.apkSize)) },
                         trailing = {
-                            Checkbox(
+                            LsexCheckbox(
                                 checked = checked,
                                 onCheckedChange = { toggleApp(app) },
+                                modifier = Modifier.offset(x = LsexCheckboxEndShift),
                             )
                         },
                     ) {
@@ -2321,6 +2371,11 @@ private fun FilterMenuButton(
                         onClick = { onSelect(index); open = false },
                         index = index,
                         count = options.size,
+                        // Selectable row: the active option takes the app's
+                        // tertiaryContainer pill / onTertiaryContainer content
+                        // (library SelectableDropdownMenuItem defaults), the
+                        // same selected look as the rest of the app.
+                        selected = selectedIndex == index,
                         trailingIcon = {
                             if (selectedIndex == index) {
                                 Icon(MaterialSymbols.Outlined.Check, contentDescription = null)
@@ -2489,6 +2544,8 @@ internal fun AudioList(
             },
             expanded = false,
             onExpandedChange = {},
+            // Header owns the status-bar inset already (see AppsBrowser).
+            windowInsets = WindowInsets(0, 0, 0, 0),
             modifier = Modifier.fillMaxWidth(),
         ) {}
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2519,23 +2576,33 @@ internal fun AudioList(
         ) {
             itemsIndexed(visible, key = { _, item -> item.id }) { index, item ->
                 val checked = "file:${item.handle}" in stagedIds
+                // A checked row offers itself as a standalone tile: all four
+                // corners round to 36dp (same as a settings row in its ON
+                // state) instead of keeping the group's 4dp seam corners.
+                val resting = if (checked) {
+                    RoundedCornerShape(LsexCornerCard)
+                } else {
+                    historyTileShape(index, visible.size)
+                }
                 LsexSegmentedItem(
                     index = index,
                     count = visible.size,
                     selected = checked,
+                    shapesOverride = minusRowShapes(resting = resting),
                     onClick = { onToggleItem(item) },
                     leading = {
                         BrowserThumbnail(
                             item,
-                            Modifier.size(42.dp)
+                            Modifier.size(MinusLeadingChipDiameter)
                                 .clip(RoundedCornerShape(ThumbnailCorner)),
                         )
                     },
                     supporting = { Text(formatSize(item.size)) },
                     trailing = {
-                        Checkbox(
+                        LsexCheckbox(
                             checked = checked,
                             onCheckedChange = { onToggleItem(item) },
+                            modifier = Modifier.offset(x = LsexCheckboxEndShift),
                         )
                     },
                 ) {
@@ -2623,15 +2690,23 @@ private fun MediaBrowser(
                 ) {
                     itemsIndexed(loaded, key = { _, item -> item.id }) { index, item ->
                         val checked = "file:${item.handle}" in stagedIds
+                        // Same as the audio list: a checked row rounds out
+                        // to 36dp on all four corners like a settings row.
+                        val resting = if (checked) {
+                            RoundedCornerShape(LsexCornerCard)
+                        } else {
+                            historyTileShape(index, loaded.size)
+                        }
                         LsexSegmentedItem(
                             index = index,
                             count = loaded.size,
                             selected = checked,
+                            shapesOverride = minusRowShapes(resting = resting),
                             onClick = { onToggleItem(item) },
                             leading = {
                                 BrowserThumbnail(
                                     item,
-                                    Modifier.size(42.dp)
+                                    Modifier.size(MinusLeadingChipDiameter)
                                         .clip(RoundedCornerShape(ThumbnailCorner)),
                                 )
                             },
@@ -2651,9 +2726,10 @@ private fun MediaBrowser(
                                             contentDescription = strings.preview,
                                         )
                                     }
-                                    Checkbox(
+                                    LsexCheckbox(
                                         checked = checked,
                                         onCheckedChange = { onToggleItem(item) },
+                                        modifier = Modifier.offset(x = LsexCheckboxEndShift),
                                     )
                                 }
                             },
@@ -2674,10 +2750,19 @@ private fun MediaBrowser(
                 ) {
                     items(loaded, key = { it.id }) { item ->
                         val checked = "file:${item.handle}" in stagedIds
+                        val corner by animateDpAsState(
+                            targetValue = if (checked) {
+                                MediaTileSelectedCorner
+                            } else {
+                                LsexCornerCard
+                            },
+                            animationSpec = bouncyDpSpring(),
+                            label = "mediaTileCorner",
+                        )
                         Box(
                             Modifier
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(LsexCornerCard))
+                                .clip(RoundedCornerShape(corner))
                                 .combinedClickable(
                                     onClick = { onToggleItem(item) },
                                     onLongClick = { preview = item },
@@ -2717,8 +2802,8 @@ private fun MediaBrowser(
                                     color = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(6.dp)
-                                        .size(22.dp),
+                                        .padding(MediaTileBadgeInset)
+                                        .size(MediaTileBadgeSize),
                                 ) {
                                     Icon(
                                         MaterialSymbols.Outlined.Check,
@@ -3034,6 +3119,8 @@ private fun FileBrowser(
                 },
                 expanded = false,
                 onExpandedChange = {},
+                // Header owns the status-bar inset already (see AppsBrowser).
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 modifier = Modifier.weight(1f),
             ) {}
             FilterMenuButton(
@@ -3101,6 +3188,15 @@ private fun FileBrowser(
                     ) { index, item ->
                         val fileChecked = "file:${item.handle}" in stagedIds
                         val folderChecked = item.id in stagedIds
+                        val checked = if (item.isFolder) folderChecked else fileChecked
+                        // Same as the media lists: a checked row rounds out
+                        // to a standalone 36dp tile instead of keeping the
+                        // group's seam corners.
+                        val resting = if (checked) {
+                            RoundedCornerShape(LsexCornerCard)
+                        } else {
+                            historyTileShape(index, visible.size)
+                        }
                         val supporting = if (item.isFolder) {
                             // itemCount is -1 when unknown (storage
                             // roots) — v0.6.0 printed it literally.
@@ -3120,6 +3216,8 @@ private fun FileBrowser(
                             supporting = supporting,
                             index = index,
                             count = visible.size,
+                            selected = checked,
+                            shapesOverride = minusRowShapes(resting = resting),
                             leading = {
                                 if (item.isFolder) {
                                     Icon(
@@ -3152,18 +3250,23 @@ private fun FileBrowser(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     if (currentPath != null || !item.isFolder) {
-                                        Checkbox(
-                                            checked = if (item.isFolder) {
-                                                folderChecked
-                                            } else {
-                                                fileChecked
-                                            },
+                                        LsexCheckbox(
+                                            checked = checked,
                                             onCheckedChange = {
                                                 if (item.isFolder) {
                                                     onToggleFolder(item)
                                                 } else {
                                                     onToggleFile(item)
                                                 }
+                                            },
+                                            // Only a file's checkbox ends
+                                            // the row; a nested folder has
+                                            // the chevron after it, so it
+                                            // keeps the standard slot.
+                                            modifier = if (item.isFolder) {
+                                                Modifier
+                                            } else {
+                                                Modifier.offset(x = LsexCheckboxEndShift)
                                             },
                                         )
                                     }
@@ -3264,10 +3367,6 @@ private fun TextComposer(onStageText: (String) -> Unit) {
                 Text(strings.addText)
             }
         }
-        Text(strings.textStagedNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -4009,18 +4108,31 @@ private val DeviceCardAvatarInset = LsexCornerCard - 56.dp / 2
 private val MinusLeadingChipInset = LsexCornerCard - MinusLeadingChipDiameter / 2
 
 /**
- * A 40–42dp thumbnail in a row's leading slot.
+ * A 40dp thumbnail in a row's leading slot — always a TRUE circle.
  *
  * Concentric with the row it sits in: the row rounds at [LsexCornerCard]
- * (36dp) and the leading slot sits at [MinusLeadingChipInset] from the
- * edge (the same inset that puts the circular chips concentric), so the
- * thumbnail that lines up with them rounds by `36 − 16 = 20`. Written as
- * the formula rather than the number so it follows if either side moves —
- * the row's vertical padding is 0dp (the height comes from the container
- * token), so only the horizontal inset can be the reference: there is no
- * radius that is concentric with two different insets at once.
+ * (36dp) and the leading slot sits at [MinusLeadingChipInset] (16dp) from
+ * the edge, so the concentric corner is `36 − 16 = 20` — exactly the
+ * radius of a 40dp thumbnail, i.e. a full circle whose centre (16 + 20)
+ * lands on the row's arc centre (36, 36). Keep the thumbnail at
+ * [MinusLeadingChipDiameter]: a 42dp box with the same 20dp corner would
+ * come out 1dp short of round and read as a squircle. Written as the
+ * formula rather than the number so it follows if either side moves.
  */
 private val ThumbnailCorner = lsexInnerCorner(LsexCornerCard, MinusLeadingChipInset)
+
+/**
+ * Selected media-grid tile corner, concentric with its check badge.
+ *
+ * The badge is a circle of [MediaTileBadgeSize] inset [MediaTileBadgeInset]
+ * from the tile's top-end corner, so its centre sits
+ * `inset + size / 2` from that corner. A tile arc that shares the badge
+ * circle's centre needs exactly that radius — 6 + 11 = 17dp — which is the
+ * selected tile's four corners.
+ */
+private val MediaTileBadgeInset = 6.dp
+private val MediaTileBadgeSize = 22.dp
+private val MediaTileSelectedCorner = MediaTileBadgeInset + MediaTileBadgeSize / 2
 
 /**
  * Content padding for a card whose bottom edge holds a Material button or
@@ -4300,16 +4412,40 @@ private val LsexRowMinHeight = LsexCornerCard * 2
  * a single-line row past the concentric geometry, while squashing the
  * 40dp chip into what's left.
  */
+private val LsexRowEndInset = 16.dp
+
 private val LsexRowContentPaddingWithLeading = PaddingValues(
     start = MinusLeadingChipInset,
-    end = 16.dp,
+    end = LsexRowEndInset,
 )
 
 /** Same, for rows with no leading slot: the text keeps the 16dp inset
  * (the chip's 16dp would hug the cap). */
 private val LsexRowContentPaddingNoLeading = PaddingValues(
     start = 16.dp,
-    end = 16.dp,
+    end = LsexRowEndInset,
+)
+
+/**
+ * Concentric trailing checkbox geometry for the media-picker rows.
+ *
+ * A 72dp row's 36dp corner has its arc centre at (36, 36) from the top-end
+ * corner. The 48dp touch target already ends [LsexRowEndInset] inside the
+ * row, so its centre sits at 16 + 24 = 40dp — 4dp past the arc centre.
+ * Sliding the cell 4dp towards the edge ([LsexCheckboxEndShift]) puts the
+ * 20dp visual box's centre exactly on (36, 36); its visible edge is then
+ * 12 + (48 - 20) / 2 = 26dp from the row edge, so the concentric corner is
+ * `lsexInnerCorner(36, 26)` = 10dp — half the box, i.e. a circle, matching
+ * the grid's round check badge instead of M3's 2dp square.
+ */
+private val LsexCheckboxCellSize = 48.dp
+private val LsexCheckboxVisualSize = 20.dp
+private val LsexCheckboxEndShift =
+    LsexRowEndInset - (LsexCornerCard - LsexCheckboxCellSize / 2)
+private val LsexCheckboxCorner = lsexInnerCorner(
+    LsexCornerCard,
+    LsexRowEndInset - LsexCheckboxEndShift +
+        (LsexCheckboxCellSize - LsexCheckboxVisualSize) / 2,
 )
 
 /**
@@ -4551,6 +4687,55 @@ internal fun LsexSegmentedItem(
 }
 
 /**
+ * Round trailing checkbox concentric with the row's 36dp corner arc.
+ * Use inside a selected-aware media-picker row together with
+ * `Modifier.offset(x = LsexCheckboxEndShift)` on the trailing slot.
+ */
+@Composable
+internal fun LsexCheckbox(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(LsexCheckboxCorner)
+    Box(
+        modifier = modifier
+            .size(LsexCheckboxCellSize)
+            .clip(CircleShape)
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = onCheckedChange,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(LsexCheckboxVisualSize)
+                .clip(shape)
+                .then(
+                    if (checked) {
+                        Modifier.background(scheme.tertiary)
+                    } else {
+                        Modifier.border(2.dp, scheme.onSurfaceVariant, shape)
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Icon(
+                    MaterialSymbols.Outlined.Check,
+                    contentDescription = null,
+                    tint = scheme.onTertiary,
+                    modifier = Modifier.fillMaxSize().padding(3.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
  * Text-slot convenience over [LsexSegmentedItem] for the browse
  * lists: headline + optional supporting text.
  */
@@ -4562,6 +4747,8 @@ internal fun LsexListTile(
     supporting: String? = null,
     index: Int = 0,
     count: Int = 1,
+    selected: Boolean = false,
+    shapesOverride: ListItemShapes? = null,
     leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
@@ -4570,6 +4757,8 @@ internal fun LsexListTile(
         index = index,
         count = count,
         modifier = modifier,
+        selected = selected,
+        shapesOverride = shapesOverride,
         onClick = onClick,
         leading = leading,
         supporting = supporting?.let { text -> { Text(text) } },
@@ -5029,9 +5218,16 @@ private val LsexFloatingBarClearance = 128.dp
 @Composable
 private fun ShareAppContent(onDismiss: () -> Unit) {
     val strings = LocalStrings.current
-    val scheme = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
+    // The row shows the URL again shortly after a copy, so it never sits on
+    // a stale "Copied" state.
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1800)
+            copied = false
+        }
+    }
     Column(Modifier.fillMaxSize().background(pageBackground())) {
         LsexPageHeader(
             scrolled = false,
@@ -5040,73 +5236,51 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
         ) {
             LsexPageTitle(strings.shareLsex)
         }
-        Column(
-            Modifier
+        LazyColumn(
+            modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            // The 16dp page padding already sits between the list and
+            // the screen edge, so only the remainder is needed here.
+            contentPadding = PaddingValues(
+                bottom = LsexFloatingBarClearance - 16.dp,
+            ),
         ) {
-            Text(
-                strings.shareAppIntro,
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(20.dp))
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                // The 16dp page padding already sits between the list and
-                // the screen edge, so only the remainder is needed here.
-                contentPadding = PaddingValues(
-                    bottom = LsexFloatingBarClearance - 16.dp,
-                ),
-            ) {
-                // The four rows are ONE group: 36dp at the outer ends,
-                // 4dp seams inside — the same geometry every other
-                // segmented list uses. They used to be four standalone
-                // capsules (36dp all round), which read as four separate
-                // cards instead of one list.
-                val rowCount = 4
-                item {
-                    MinusNavRow(
-                        shape = minusGroupShape(index = 0, count = rowCount),
-                        icon = MaterialSymbols.OutlinedFilled.Link,
-                        title = strings.copyDownloadLink,
-                        subtitle = if (copied) "Copied" else LSEX_RELEASES_URL,
-                        onClick = {
-                            clipboard.setText(AnnotatedString(LSEX_RELEASES_URL))
-                            copied = true
-                        },
-                    )
-                }
-                item {
-                    MinusNavRow(
-                        shape = minusGroupShape(index = 1, count = rowCount),
-                        icon = MaterialSymbols.OutlinedFilled.Bluetooth,
-                        title = strings.shareViaBluetooth,
-                        subtitle = strings.opensShareSheetBluetooth,
-                        onClick = { shareText(LSEX_RELEASES_URL) },
-                    )
-                }
-                item {
-                    MinusNavRow(
-                        shape = minusGroupShape(index = 2, count = rowCount),
-                        icon = MaterialSymbols.OutlinedFilled.Open_in_new,
-                        title = strings.openReleasesPage,
-                        subtitle = strings.everyVersionWithNotes,
-                        onClick = { openUrl(LSEX_RELEASES_URL) },
-                    )
-                }
-                item {
-                    // Quick Share joins when the protocol lands (its own
-                    // release after v0.12.4 — see the research notes).
-                    MinusNavRow(
-                        shape = minusGroupShape(index = 3, count = rowCount),
-                        icon = MaterialSymbols.OutlinedFilled.Share,
-                        title = strings.quickShare,
-                        subtitle = strings.comingInFutureUpdate,
-                        onClick = {},
-                    )
-                }
+            // The rows are ONE group: 36dp at the outer ends, 4dp seams
+            // inside — the same geometry every other segmented list uses.
+            // Quick Share is not here: a row that only says "coming in a
+            // future update" is dead weight, and it joins when the
+            // protocol lands.
+            val rowCount = 3
+            item {
+                MinusNavRow(
+                    shape = minusGroupShape(index = 0, count = rowCount),
+                    icon = MaterialSymbols.OutlinedFilled.Link,
+                    title = strings.copyDownloadLink,
+                    subtitle = if (copied) strings.copied else LSEX_RELEASES_URL,
+                    onClick = {
+                        clipboard.setText(AnnotatedString(LSEX_RELEASES_URL))
+                        copied = true
+                    },
+                )
+            }
+            item {
+                MinusNavRow(
+                    shape = minusGroupShape(index = 1, count = rowCount),
+                    icon = MaterialSymbols.OutlinedFilled.Bluetooth,
+                    title = strings.shareViaBluetooth,
+                    onClick = { shareText(LSEX_RELEASES_URL) },
+                )
+            }
+            item {
+                MinusNavRow(
+                    shape = minusGroupShape(index = 2, count = rowCount),
+                    icon = MaterialSymbols.OutlinedFilled.Open_in_new,
+                    title = strings.openReleasesPage,
+                    onClick = { openUrl(LSEX_RELEASES_URL) },
+                )
             }
         }
     }
@@ -5138,11 +5312,6 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
 private fun SettingsPage(
     listState: LazyListState = rememberLazyListState(),
     header: (@Composable (scrolled: Boolean) -> Unit)? = null,
-    // The bar of the stack's ROOT page. It lives inside the page on
-    // purpose: the pages of this stack are pushed on top of it, so the
-    // page that slides in COVERS the bar with the standard transition
-    // instead of the bar popping out from under the page mid-slide.
-    bottomBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     Column(
@@ -5151,31 +5320,18 @@ private fun SettingsPage(
             .background(pageBackground()),
     ) {
         if (header != null) header(listState.canScrollBackward)
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = listState,
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = if (header == null) 16.dp else 12.dp,
-                    bottom = LsexFloatingBarClearance,
-                ),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-                content = content,
-            )
-            if (bottomBar != null) {
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    bottomBar()
-                }
-            }
-        }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = if (header == null) 16.dp else 12.dp,
+                bottom = LsexFloatingBarClearance,
+            ),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            content = content,
+        )
     }
 }
 
@@ -5185,7 +5341,7 @@ internal fun SettingsScreen(
     controller: LocalSendController,
     settings: AppSettings,
     listState: LazyListState = rememberLazyListState(),
-    bottomBar: @Composable () -> Unit = {},
+    backStack: NavBackStack = rememberNavBackStack<SettingsRoute>(SettingsRoute.Root),
 ) {
     val strings = LocalStrings.current
     val local by controller.localDevice.collectAsState()
@@ -5256,10 +5412,10 @@ internal fun SettingsScreen(
     // MiUIX's navigation runtime drives the page transition and the
     // edge-swipe back gesture. The pages themselves stay Material 3 —
     // the library is used for the navigation ANIMATION only.
-    // The stack stays inside this screen: the bar is part of the stack's
-    // ROOT page (see [SettingsPage]'s `bottomBar` slot), so a detail page
-    // covers it with the standard slide.
-    val backStack = rememberNavBackStack<SettingsRoute>(SettingsRoute.Root)
+    // The stack is HOISTED by the app scaffold (passed in as [backStack])
+    // so the single bottom bar can tell the Settings tab's root page from
+    // its detail pages and hide itself only on the latter. Hoisting also
+    // preserves the open detail page across tab switches.
 
     // Pushing the same route twice is rejected by the runtime (duplicate
     // contentKey), so every "open a page" call goes through this.
@@ -5310,7 +5466,6 @@ internal fun SettingsScreen(
                 header = { scrolled ->
                     PageHeader(strings.settings, scrolled)
                 },
-                bottomBar = bottomBar,
             ) {
                 minusGroupItems(
                         title = null,
@@ -5912,16 +6067,6 @@ internal fun SettingsScreen(
             }
         }
         entry<SettingsRoute.Desktop>(swipeDismiss = navSwipeDismiss) {
-            // Input relay drafts: the fields keep their own text so typing
-            // does not write settings (and restart nothing) per keystroke.
-            var relayUrlText by remember(settings.inputRelayUrl) {
-                mutableStateOf(settings.inputRelayUrl)
-            }
-            var relayTokenText by remember(settings.inputRelayToken) {
-                mutableStateOf(settings.inputRelayToken)
-            }
-            var relayTested by remember { mutableStateOf<Boolean?>(null) }
-            val relayScope = rememberCoroutineScope()
             SettingsPage(
                 header = { scrolled ->
                     PageHeader(strings.desktop, scrolled) { backStack.removeLastOrNull() }
@@ -5975,114 +6120,6 @@ internal fun SettingsScreen(
                             },
                         ),
                         keyPrefix = "s3",
-                    )
-                    // Input relay: a phone types here, this machine's
-                    // input-from-web does the keystrokes. Off by default —
-                    // it lets any device on the LAN type into the desktop.
-                    minusGroupItems(
-                        title = strings.inputRelay,
-                        rows = listOf(
-                            { index: Int, count: Int, _: RoundedCornerShape ->
-                                MinusSwitchRow(
-                                    index = index,
-                                    count = count,
-                                    icon = MaterialSymbols.Outlined.Edit,
-                                    title = strings.inputRelay,
-                                    subtitle = strings.inputRelayNote,
-                                    checked = settings.inputRelayEnabled,
-                                    onCheckedChange = {
-                                        controller.updateSettings(
-                                            settings.copy(inputRelayEnabled = it),
-                                        )
-                                    },
-                                )
-                            },
-                            { _: Int, _: Int, shape: RoundedCornerShape ->
-                                MinusTile(shape) {
-                                    Column(
-                                        Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        OutlinedTextField(
-                                            value = relayUrlText,
-                                            onValueChange = {
-                                                relayUrlText = it
-                                                relayTested = null
-                                            },
-                                            label = { Text(strings.inputRelayUrl) },
-                                            placeholder = { Text(strings.inputRelayUrlHint) },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                        OutlinedTextField(
-                                            value = relayTokenText,
-                                            onValueChange = {
-                                                relayTokenText = it
-                                                relayTested = null
-                                            },
-                                            label = { Text(strings.inputRelayTokenHint) },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            LsexOutlinedButton(
-                                                onClick = {
-                                                    controller.suggestInputRelay()?.let { suggestion ->
-                                                        relayUrlText = suggestion.url
-                                                        relayTokenText = suggestion.token
-                                                        relayTested = null
-                                                    }
-                                                },
-                                                modifier = Modifier.weight(1f),
-                                            ) {
-                                                Text(
-                                                    strings.inputRelayReadConfig,
-                                                    maxLines = 1,
-                                                    overflow = androidx.compose.ui.text
-                                                        .style.TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                            LsexButton(
-                                                onClick = {
-                                                    controller.updateSettings(
-                                                        settings.copy(
-                                                            inputRelayUrl = relayUrlText.trim(),
-                                                            inputRelayToken =
-                                                                relayTokenText.trim(),
-                                                        ),
-                                                    )
-                                                    relayScope.launch {
-                                                        relayTested = controller.testInputRelay()
-                                                    }
-                                                },
-                                                modifier = Modifier.weight(1f),
-                                            ) {
-                                                Text(
-                                                    strings.inputRelaySaveTest,
-                                                    maxLines = 1,
-                                                    overflow = androidx.compose.ui.text
-                                                        .style.TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            when (relayTested) {
-                                                true -> strings.inputRelayConnected
-                                                false -> strings.inputRelayUnreachable
-                                                null -> strings.inputRelayNote
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = when (relayTested) {
-                                                true -> MaterialTheme.colorScheme.tertiary
-                                                false -> MaterialTheme.colorScheme.error
-                                                null -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                        )
-                                    }
-                                }
-                            },
-                        ),
-                        keyPrefix = "s3-input",
                     )
                 }
             }
@@ -7378,28 +7415,52 @@ private fun deviceTypeOf(name: String?): DeviceType? =
     name?.let { runCatching { DeviceType.valueOf(it) }.getOrNull() }
 
 // ── Outbox (persistent sends: global + per-file retry) ─────────────────────
+/** One peer's sends: active jobs and finished jobs share a single card. */
+private data class DeviceTransferGroup(
+    val identity: String,
+    val label: String,
+    val activeJobs: List<OutboxJob>,
+    val finishedJobs: List<OutboxJob>,
+)
+
+private fun groupJobsByDevice(jobs: List<OutboxJob>): List<DeviceTransferGroup> =
+    jobs.groupBy { it.targetIdentity }.map { (identity, list) ->
+        DeviceTransferGroup(
+            identity = identity,
+            label = list.last().targetAlias,
+            activeJobs = list.filter { !it.finished },
+            finishedJobs = list.filter { it.finished },
+        )
+    }
+
+/**
+ * One device's transfer as ONE card: every job aimed at the same peer is
+ * merged into one surface instead of one near-identical card per file.
+ * The file rows sit 16dp in, so they take `36 − 16 = 20` and stay
+ * concentric with this card's edge.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun OutboxJobCard(
+private fun DeviceTransferCard(
     controller: LocalSendController,
-    job: OutboxJob,
-    grouped: Boolean = false,
+    group: DeviceTransferGroup,
+    finished: Boolean,
+    showDeviceLabel: Boolean,
 ) {
     val strings = LocalStrings.current
-    var pin by remember(job.id) { mutableStateOf("") }
-    val isActiveJob = job.files.any { it.status == TransferStatus.ACTIVE }
-    val doneCount = job.files.count { it.status == TransferStatus.DONE }
-    val failedCount = job.files.count { it.status == TransferStatus.FAILED }
+    val jobs = if (finished) group.finishedJobs else group.activeJobs
+    val files = jobs.flatMap { it.files }
+    val totalBytes = files.sumOf { it.size }
+    val doneCount = files.count { it.status == TransferStatus.DONE }
+    val failedCount = files.count { it.status == TransferStatus.FAILED }
+    val inFlight = files.any { it.status == TransferStatus.ACTIVE }
     val summary = when {
-        job.finished -> "Sent ${formatSize(job.files.sumOf { it.size })}"
-        failedCount > 0 -> "$doneCount of ${job.files.size} sent · $failedCount failed"
-        else -> "$doneCount of ${job.files.size} sent"
+        finished -> strings.sentFilesSummary.fill(files.size, formatSize(totalBytes))
+        failedCount > 0 -> strings.sentProgressFailed.fill(doneCount, files.size, failedCount)
+        else -> strings.sentProgress.fill(doneCount, files.size)
     }
     Card(
         Modifier.fillMaxWidth(),
-        // A job card floats ALONE in the sending list → the big corner
-        // (36dp). The file rows inside sit 16dp in, so they take
-        // `36 − 16 = 20` and stay concentric with this card's edge.
         shape = RoundedCornerShape(LsexCornerCard),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -7412,61 +7473,132 @@ private fun OutboxJobCard(
             Modifier.padding(MinusCardButtonPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    if (!grouped) {
+            if (showDeviceLabel) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            strings.toDevice.fill(job.targetAlias),
+                            group.label,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (job.chunked) InfoChip("Resumable")
-            }
-            job.files.forEach { file ->
-                OutboxFileRow(controller, job, file, enabled = !isActiveJob)
-            }
-            if (job.needsPin) {
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { pin = it },
-                    label = { Text(strings.pin) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                LsexButton(
-                    onClick = { controller.retryOutboxJob(job.id, pin) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(strings.retryWithPin) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isActiveJob) {
-                    LsexOutlinedButton(onClick = { controller.cancelSend() }) {
-                        Text(strings.cancelSend)
+                    if (!finished && jobs.any { it.chunked }) {
+                        InfoChip(strings.resumable)
                     }
-                } else {
-                    if (!job.finished &&
-                        job.files.any { it.status != TransferStatus.DONE }
-                    ) {
-                        LsexOutlinedButton(onClick = { controller.retryOutboxJob(job.id) }) {
-                            Icon(MaterialSymbols.Outlined.Replay, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(strings.retry)
+                    if (finished || !inFlight) {
+                        LsexIconButton(
+                            onClick = { jobs.forEach { controller.dismissOutboxJob(it.id) } },
+                        ) {
+                            Icon(
+                                MaterialSymbols.Outlined.Close,
+                                contentDescription = strings.remove,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
-                    TextButton(onClick = { controller.dismissOutboxJob(job.id) }) {
-                        Text(if (job.finished) "Dismiss" else "Remove")
+                }
+            } else if (!finished && (jobs.any { it.chunked } || !inFlight)) {
+                // Per-device sheet: the section title already carries the
+                // state, so the card only keeps the trailing controls.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (jobs.any { it.chunked }) InfoChip(strings.resumable)
+                    if (!inFlight) {
+                        LsexIconButton(
+                            onClick = { jobs.forEach { controller.dismissOutboxJob(it.id) } },
+                        ) {
+                            Icon(
+                                MaterialSymbols.Outlined.Close,
+                                contentDescription = strings.remove,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                jobs.forEach { job ->
+                    val enabled = job.files.none { it.status == TransferStatus.ACTIVE }
+                    job.files.forEach { file ->
+                        OutboxFileRow(controller, job, file, enabled = enabled)
+                    }
+                }
+            }
+            if (!finished) {
+                jobs.forEach { job ->
+                    OutboxJobActions(controller, job)
                 }
             }
         }
+    }
+}
+
+/** Primary job controls (pin, pause/resume/retry/cancel) kept inside the card. */
+@Composable
+private fun OutboxJobActions(
+    controller: LocalSendController,
+    job: OutboxJob,
+) {
+    val strings = LocalStrings.current
+    var pin by remember(job.id) { mutableStateOf("") }
+    if (job.needsPin) {
+        OutlinedTextField(
+            value = pin,
+            onValueChange = { pin = it },
+            label = { Text(strings.pin) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        LsexButton(
+            onClick = { controller.retryOutboxJob(job.id, pin) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(strings.retryWithPin) }
+    }
+    val active = job.files.any { it.status == TransferStatus.ACTIVE }
+    val stalled = !job.paused && !active &&
+        job.files.any { it.status == TransferStatus.WAITING }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            job.paused || stalled -> LsexButton(
+                onClick = { controller.resumeOutboxJob(job.id) },
+            ) {
+                Icon(MaterialSymbols.Outlined.Play_arrow, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(strings.resume)
+            }
+            active -> {
+                LsexOutlinedButton(onClick = { controller.pauseOutboxJob(job.id) }) {
+                    Icon(MaterialSymbols.Outlined.Pause, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.pause)
+                }
+                LsexOutlinedButton(onClick = { controller.cancelSend() }) {
+                    Text(strings.cancelSend)
+                }
+            }
+            job.files.any { it.status != TransferStatus.DONE } ->
+                LsexOutlinedButton(onClick = { controller.retryOutboxJob(job.id) }) {
+                    Icon(MaterialSymbols.Outlined.Replay, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.retry)
+                }
+        }
+    }
+    if (job.paused) {
+        Text(
+            strings.pausedChunkedNote,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -7484,7 +7616,7 @@ private fun OutboxFileRow(
 ) {
     val strings = LocalStrings.current
     Surface(
-        // Nested in [OutboxJobCard]'s 16dp-padded column, so it takes
+        // Nested in [DeviceTransferCard]'s 16dp-padded column, so it takes
         // the concentric inner corner: 36 − 16 = 20dp.
         shape = RoundedCornerShape(lsexInnerCorner(LsexCornerCard, 16.dp)),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -7502,8 +7634,8 @@ private fun OutboxFileRow(
                     Text(
                         when (file.status) {
                             TransferStatus.DONE -> formatSize(file.size)
-                            TransferStatus.WAITING -> "Waiting · ${formatSize(file.size)}"
-                            TransferStatus.CANCELLED -> "Cancelled · ${formatSize(file.size)}"
+                            TransferStatus.WAITING -> "${strings.waiting} · ${formatSize(file.size)}"
+                            TransferStatus.CANCELLED -> "${strings.cancelled} · ${formatSize(file.size)}"
                             else ->
                                 "${formatSize(file.confirmedBytes)} / ${formatSize(file.size)}"
                         },
@@ -8008,6 +8140,7 @@ internal fun ShareScreen(
     controller: LocalSendController,
     settings: AppSettings,
     staged: List<StagedItem>,
+    listState: LazyListState = rememberLazyListState(),
     onStagedChange: (List<StagedItem>) -> Unit,
     selectedFingerprints: Set<String>,
     onSelectedChange: (Set<String>) -> Unit,
@@ -8015,11 +8148,8 @@ internal fun ShareScreen(
     onShowTransfers: () -> Unit,
     onShowDeviceTransfers: (DiscoveredDevice) -> Unit = {},
     onShareViaLink: () -> Unit,
-    /**
-     * Open the phone-only input page, carrying the device the user had
-     * selected (its identityKey) so the page does not ask twice.
-     */
-    onInputFromWeb: (preferredKey: String?) -> Unit = {},
+    /** Open the phone-only input page (text → the PC's input-from-web). */
+    onInputFromWeb: () -> Unit = {},
     /**
      * Open the full-screen content picker. The picker is a page of the ROOT
      * stack, not a dialog inside this screen: it has to slide in with the
@@ -8164,7 +8294,18 @@ internal fun ShareScreen(
     LaunchedEffect(Unit) { pageFocusRequester.requestFocus() }
 
     // Pull-to-refresh (v0.12.4): pull the page to re-scan for devices,
-    // with the official indicator, UDYAT-style.
+    // with the official indicator, UDYAT-style. The indicator answers the
+    // gesture only — tying it to `scanning` made the first-launch auto
+    // scan pop a blob over the wordmark.
+    var pullRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(scanning) { if (!scanning) pullRefreshing = false }
+    LaunchedEffect(pullRefreshing) {
+        if (!pullRefreshing) return@LaunchedEffect
+        // refreshDiscovery flips scanning on asynchronously; if no scan
+        // starts (discovery not running), release the indicator.
+        delay(800)
+        if (!controller.scanning.value) pullRefreshing = false
+    }
     val ptrState = rememberPullToRefreshState()
     PullToRefreshBox(
         modifier = Modifier
@@ -8194,13 +8335,16 @@ internal fun ShareScreen(
                     false
                 }
             },
-        isRefreshing = scanning,
-        onRefresh = { controller.refreshDiscovery() },
+        isRefreshing = pullRefreshing,
+        onRefresh = {
+            pullRefreshing = true
+            controller.refreshDiscovery()
+        },
         state = ptrState,
         indicator = {
             PullToRefreshDefaults.LoadingIndicator(
                 state = ptrState,
-                isRefreshing = scanning,
+                isRefreshing = pullRefreshing,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         },
@@ -8208,25 +8352,17 @@ internal fun ShareScreen(
     // The wordmark is this page's title band: pinned above the list
     // rather than riding in it, so it holds its place while the page
     // scrolls and only raises a hairline once content moves under it.
-    val pageListState = rememberLazyListState()
     Column(Modifier.fillMaxSize()) {
         LsexPageHeader(
-            scrolled = pageListState.canScrollBackward,
+            scrolled = listState.canScrollBackward,
             containerColor = pageBackground(),
             actions = {
-                // Phones only: on a desktop this page would list other
-                // desktops, and typing locally is faster anyway.
+                // Phones only: the PC runs only input-from-web, typing on a
+                // desktop is faster anyway.
                 if (platformDeviceType() == DeviceType.mobile) {
-                    LsexIconButton(onClick = {
-                        // Prefer the device the user just selected; it is the
-                        // strongest hint about where the text should land.
-                        val preferred = selectedFingerprints.firstOrNull()
-                            ?.let { fp -> devices.firstOrNull { it.fingerprint == fp } }
-                            ?.identityKey
-                        onInputFromWeb(preferred)
-                    }) {
+                    LsexIconButton(onClick = onInputFromWeb) {
                         Icon(
-                            MaterialSymbols.Outlined.Edit,
+                            MaterialSymbols.OutlinedFilled.Keyboard,
                             contentDescription = strings.inputFromWeb,
                         )
                     }
@@ -8235,7 +8371,7 @@ internal fun ShareScreen(
         ) { LsexWordmark() }
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
-            state = pageListState,
+            state = listState,
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp,
             ),
@@ -8353,8 +8489,17 @@ internal fun ShareScreen(
             }
         }
 
-        if (scanning) {
-            item {
+        // The one persistent indicator: only while nothing has been found
+        // yet. Once devices exist, background discovery stays quiet (the
+        // list itself is the feedback), and a pull-refresh owns the header
+        // indicator instead, so two indicators never show at once.
+        val showInlineScanning = scanning && devices.isEmpty() && !pullRefreshing
+        item {
+            AnimatedVisibility(
+                visible = showInlineScanning,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
                 Row(
                     Modifier.padding(bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -8370,7 +8515,9 @@ internal fun ShareScreen(
             }
         }
 
-        if (devices.isEmpty()) {
+        // Only after the scan settles: "No devices yet" must not argue with
+        // the "searching" row above while discovery is still running.
+        if (devices.isEmpty() && !scanning) {
             item {
                 Column(Modifier.padding(bottom = 16.dp)) {
                     Text(
@@ -9120,20 +9267,41 @@ fun TransferSheet(
                 it.target.identityKey == deviceIdentity)
     }
 
-    // Aggregate for the summary pill at the sheet's bottom (mockup):
-    // "Transfer · N/M files · speed · ETA" over everything in flight.
+    // One card per peer: every job aimed at the same device is grouped.
+    val groups = groupJobsByDevice(activeJobs + finishedJobs)
+    val activeGroups = groups.filter { it.activeJobs.isNotEmpty() }
+    val finishedGroups = groups.filter { it.finishedJobs.isNotEmpty() }
+
+    // Aggregate over the SAME job set the cards render, so the bottom bar
+    // never disagrees with the list above it.
     val scopedIncoming = if (receiving) incoming else emptyList()
-    val sendFiles = activeJobs.flatMap { it.files }
+    val sendJobs = activeJobs + finishedJobs
+    val sendFiles = sendJobs.flatMap { it.files }
     val totalFiles = sendFiles.size + scopedIncoming.size
     val doneFiles = sendFiles.count { it.status == TransferStatus.DONE } +
         scopedIncoming.count { it.status == TransferStatus.DONE }
     val totalBytes = sendFiles.sumOf { it.size } + scopedIncoming.sumOf { it.total }
-    val doneBytes = sendFiles.sumOf { it.confirmedBytes } + scopedIncoming.sumOf { it.done }
+    val doneBytes = sendFiles.sumOf { file ->
+        if (file.status == TransferStatus.DONE) file.size else file.confirmedBytes
+    } + scopedIncoming.sumOf { it.done }
+    val inFlight = totalFiles > 0 && doneFiles < totalFiles
     val rate = rememberTransferRate(doneBytes)
-    val etaSeconds = if (rate > 1 && totalBytes > doneBytes) {
+    val etaSeconds = if (inFlight && rate > 1 && totalBytes > doneBytes) {
         ((totalBytes - doneBytes) / rate).toLong()
     } else {
         null
+    }
+    val sendSubtitle = when {
+        receiving || sendFiles.isEmpty() -> null
+        sendFiles.all { it.status == TransferStatus.DONE } ->
+            strings.sentFilesSummary.fill(
+                sendFiles.size,
+                formatSize(sendFiles.sumOf { it.size }),
+            )
+        else -> "${strings.sending} · " + strings.filesProgress.fill(
+            sendFiles.count { it.status == TransferStatus.DONE },
+            sendFiles.size,
+        )
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -9147,14 +9315,23 @@ fun TransferSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        deviceLabel ?: strings.transfers,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (queuedOffers > 0) {
-                        InfoChip("$queuedOffers waiting to send")
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            deviceLabel ?: strings.transfers,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (queuedOffers > 0) {
+                            InfoChip(strings.waitingToSend.fill(queuedOffers))
+                        }
+                    }
+                    sendSubtitle?.let { subtitle ->
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -9224,47 +9401,61 @@ fun TransferSheet(
                     }
                 }
             }
-            if (activeJobs.isNotEmpty() || finishedJobs.isNotEmpty()) {
+            if (activeGroups.isNotEmpty()) {
                 item { SectionTitle(strings.sending) }
-                items(activeJobs + finishedJobs, key = { it.id }) { job ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutboxJobCard(controller, job)
-                        if (!job.finished) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val stalled = !job.paused &&
-                                    job.files.none { it.status == TransferStatus.ACTIVE } &&
-                                    job.files.any { it.status == TransferStatus.WAITING }
-                                if (job.paused || stalled) {
-                                    LsexButton(onClick = { controller.resumeOutboxJob(job.id) }) {
-                                        Icon(MaterialSymbols.Outlined.Play_arrow, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(strings.resume)
+                items(activeGroups, key = { "active:${it.identity}" }) { group ->
+                    DeviceTransferCard(
+                        controller = controller,
+                        group = group,
+                        finished = false,
+                        showDeviceLabel = deviceIdentity == null,
+                    )
+                }
+            }
+            if (finishedGroups.isNotEmpty()) {
+                val finishedFileCount = finishedGroups.sumOf { group ->
+                    group.finishedJobs.sumOf { it.files.size }
+                }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("${strings.completed} · $finishedFileCount")
+                        if (deviceIdentity != null) {
+                            // Per-device sheet: one card, so the dismiss
+                            // control rides the section title instead of a
+                            // duplicate card header.
+                            Spacer(Modifier.weight(1f))
+                            LsexIconButton(
+                                onClick = {
+                                    finishedGroups.forEach { group ->
+                                        group.finishedJobs.forEach { controller.dismissOutboxJob(it.id) }
                                     }
-                                } else if (job.files.any { it.status == TransferStatus.ACTIVE }) {
-                                    LsexOutlinedButton(onClick = { controller.pauseOutboxJob(job.id) }) {
-                                        Icon(MaterialSymbols.Outlined.Pause, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(strings.pause)
-                                    }
-                                }
-                                if (job.paused) {
-                                    Text(strings.pausedChunkedNote,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(top = 8.dp),
-                                    )
-                                }
+                                },
+                            ) {
+                                Icon(
+                                    MaterialSymbols.Outlined.Close,
+                                    contentDescription = strings.remove,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
+                }
+                items(finishedGroups, key = { "finished:${it.identity}" }) { group ->
+                    DeviceTransferCard(
+                        controller = controller,
+                        group = group,
+                        finished = true,
+                        showDeviceLabel = deviceIdentity == null,
+                    )
                 }
             }
         }
         if (totalFiles > 0) {
             // The summary bar is FIXED at the sheet's bottom (v0.12.4,
             // Ernest: it must not change size and must be visible without
-            // scrolling to the end of the list). Same content as the old
-            // last lazy item: label + chips + overall progress.
+            // scrolling to the end of the list). While transferring it shows
+            // files/speed/ETA + progress; once everything is done it turns
+            // into a quiet completion summary without the full bar.
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -9283,58 +9474,49 @@ fun TransferSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(strings.transfer,
+                            if (!inFlight) {
+                                Icon(
+                                    MaterialSymbols.Outlined.Check_circle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Text(
+                                if (inFlight) strings.transfer else strings.transferComplete,
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f),
                             )
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary,
-                            ) {
-                                Text(
-                                    strings.filesProgress.fill(doneFiles, totalFiles),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
-                            if (rate > 1) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                ) {
-                                    Text(
-                                        "${formatSize(rate.toLong())}/s",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
-                            if (etaSeconds != null) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                ) {
-                                    Text(
-                                        strings.etaLabel.fill(formatEta(etaSeconds)),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
-                        }
-                        LinearProgressIndicator(
-                            progress = {
-                                if (totalBytes > 0) {
-                                    (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+                            InfoChip(
+                                if (inFlight) {
+                                    strings.filesProgress.fill(doneFiles, totalFiles)
                                 } else {
-                                    0f
+                                    strings.filesSummary.fill(totalFiles, formatSize(totalBytes))
+                                },
+                            )
+                        }
+                        if (inFlight) {
+                            if (rate > 1 || etaSeconds != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (rate > 1) {
+                                        InfoChip("${formatSize(rate.toLong())}/s")
+                                    }
+                                    etaSeconds?.let { eta ->
+                                        InfoChip(strings.etaLabel.fill(formatEta(eta)))
+                                    }
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                            }
+                            LinearProgressIndicator(
+                                progress = {
+                                    if (totalBytes > 0) {
+                                        (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+                                    } else {
+                                        0f
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -9768,33 +9950,50 @@ private fun GlobalTransferPill(
     }
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        // The app's one surface corner (36dp). With the 40dp leading chip
+        // and 16dp vertical padding the row measures 72dp = 2 × 36, so the
+        // ends close as a true capsule; the chip's 20dp radius sits 16dp in,
+        // concentric with the outer arc (36 − 16 = 20).
+        shape = RoundedCornerShape(LsexCornerCard),
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shadowElevation = 6.dp,
         modifier = modifier,
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                when {
-                    sending && receiving -> MaterialSymbols.Outlined.Compare_arrows
-                    receiving -> MaterialSymbols.Outlined.Download
-                    else -> MaterialSymbols.Outlined.Send
-                },
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        when {
+                            sending && receiving -> MaterialSymbols.Outlined.Compare_arrows
+                            receiving -> MaterialSymbols.Outlined.Download
+                            else -> MaterialSymbols.Outlined.Send
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
             Column(
                 Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     "$label · " + strings.filesProgress.fill(doneCount + activeReceiveCount + sendFiles.count { it.status == TransferStatus.ACTIVE }, activeSendCount + activeReceiveCount + doneCount),
                     style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 LinearProgressIndicator(
                     progress = {
@@ -9929,114 +10128,185 @@ private fun AvatarPickerDialog(
     )
 }
 
-// ── Input page: phone text → a desktop's input-from-web (LSEx relay) ──────
+// ── Input page: phone text → the PC's input-from-web (direct HTTP) ───────
+
+/** How often the open page re-checks the server (catches restarts/network changes). */
+private const val InputHealthIntervalMs = 5_000L
 
 /**
- * The phone's keyboard/microphone for another machine.
+ * The phone's keyboard/microphone for the PC's input-from-web.
  *
- * Nothing is injected here: the text goes to the selected desktop's LSEx
- * server, which relays it to the input-from-web running on that machine.
- * The page is a session, not a one-shot form — sending clears the field but
- * keeps the focus, the keyboard and the target, because the real use is
- * dictating several messages in a row.
+ * The PC runs only input-from-web (no LSEx, no relay): the phone posts text
+ * straight to its `/send` with the token in the query, and reads/writes the
+ * same `/settings` the web UI edits. The page is a session — success clears
+ * the field but keeps the focus, the keyboard and the connection, because
+ * the real use is dictating several messages in a row.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun InputPage(
     controller: LocalSendController,
-    settings: AppSettings,
-    preferredKey: String?,
     onBack: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    val devices by controller.devices.collectAsState()
+    val settings by controller.settings.collectAsState()
     val scope = rememberCoroutineScope()
 
-    // identityKey → relay status. Probing is concurrent: a sleeping peer
-    // eats its full ping timeout, and the page must not wait for it before
-    // listing the live one.
-    var statuses by remember { mutableStateOf<Map<String, LsexInputStatusDto>>(emptyMap()) }
-    var probing by remember { mutableStateOf(false) }
+    /** null = first health check still in flight. */
+    var serverState by remember { mutableStateOf<InputServerState?>(null) }
     var probeGeneration by remember { mutableStateOf(0) }
-
-    var targetKey by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<InputSendOutcome?>(null) }
     var remote by remember { mutableStateOf<InputRemoteSettings?>(null) }
-    var pin by remember { mutableStateOf("") }
-    var showPinDialog by remember { mutableStateOf(false) }
+    var showServerDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showTargets by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
+    var qrError by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
 
-    LaunchedEffect(probeGeneration, devices.map { it.identityKey }) {
-        probing = true
-        statuses = coroutineScope {
-            devices.map { device ->
-                async { device.identityKey to controller.inputStatus(device) }
-            }.awaitAll()
-                .mapNotNull { (key, status) -> status?.let { key to it } }
-                .toMap()
-        }
-        probing = false
+    // Same session history as input-from-web's web UI: sent texts are kept,
+    // ‹ / › step through them and restore whatever was being typed as a draft.
+    val history = remember { mutableStateListOf<String>() }
+    var histIdx by remember { mutableIntStateOf(0) }
+    var draft by remember { mutableStateOf("") }
+
+    val connected = serverState == InputServerState.Connected
+    val configured = settings.inputServerUrl.isNotBlank()
+    val serverLabel = remember(settings.inputServerUrl) {
+        inputServerLabel(settings.inputServerUrl)
     }
 
-    val capable = devices.filter { statuses[it.identityKey]?.enabled == true }
-    val target = capable.firstOrNull { it.identityKey == targetKey }
-
-    // Land on a sensible target without asking: the device the user just
-    // selected on the Send page, then the last one used here, then whatever
-    // is available. The choice is persisted so the next visit is instant.
-    LaunchedEffect(capable.map { it.identityKey }, preferredKey) {
-        val current = targetKey?.takeIf { key -> capable.any { it.identityKey == key } }
-        if (current != null) return@LaunchedEffect
-        val next = preferredKey?.takeIf { key -> capable.any { it.identityKey == key } }
-            ?: settings.inputTargetKey.takeIf { key -> capable.any { it.identityKey == key } }
-            ?: capable.firstOrNull()?.identityKey
-        targetKey = next
-        if (next != null && next != settings.inputTargetKey) {
-            controller.updateSettings(settings.copy(inputTargetKey = next))
+    // Poll while the page is open: input-from-web can be started or stopped
+    // on the PC at any time, and the phone should notice without a manual retry.
+    LaunchedEffect(probeGeneration, settings.inputServerUrl, settings.inputServerToken) {
+        if (!configured) {
+            serverState = InputServerState.Unreachable
+            remote = null
+            return@LaunchedEffect
+        }
+        serverState = null
+        remote = null
+        while (true) {
+            val state = controller.inputHealth()
+            serverState = state
+            if (state == InputServerState.Connected) {
+                if (remote == null) remote = controller.inputSettings()
+            } else {
+                remote = null
+            }
+            delay(InputHealthIntervalMs)
         }
     }
 
-    // Voice-command support needs the remote flag; fetch it once per target
-    // so the page can auto-send without opening the settings sheet first.
-    LaunchedEffect(target?.identityKey) {
-        if (target != null) focus.requestFocus()
-        remote = target?.let { controller.inputSettings(it, pin.ifEmpty { null }) }
+    // Focus once the input box appears, so the keyboard opens on landing.
+    LaunchedEffect(connected) {
+        if (connected) focus.requestFocus()
+    }
+
+    fun applyServer(rawUrl: String, rawToken: String) {
+        val target = parseInputServer(rawUrl, rawToken)
+        controller.updateSettings(
+            settings.copy(
+                inputServerUrl = target.url,
+                inputServerToken = target.token,
+            ),
+        )
+        outcome = null
+        serverState = null
+        remote = null
+        showServerDialog = false
+        probeGeneration++
+    }
+
+    /**
+     * input-from-web's QR encodes `http://host:port/?token=…`; with a
+     * permanent link later runs print the bare `http://host:port/`, so keep
+     * the saved token when the scan points at the same server.
+     */
+    fun applyScannedCode(code: String): Boolean {
+        val trimmed = code.trim()
+        if (!trimmed.startsWith("http://", ignoreCase = true) &&
+            !trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            return false
+        }
+        val parsed = parseInputServer(trimmed, "")
+        if (parsed.url.isEmpty()) return false
+        val token = if (parsed.token.isNotEmpty()) {
+            parsed.token
+        } else {
+            val currentUrl = parseInputServer(settings.inputServerUrl, "").url
+            if (currentUrl.equals(parsed.url, ignoreCase = true)) {
+                settings.inputServerToken
+            } else {
+                ""
+            }
+        }
+        applyServer(parsed.url, token)
+        return true
+    }
+
+    fun clearText() {
+        text = ""
+        outcome = null
+        focus.requestFocus()
+    }
+
+    fun histBack() {
+        if (histIdx <= 0) return
+        if (histIdx == history.size) draft = text
+        histIdx--
+        text = history[histIdx]
+        outcome = null
+        focus.requestFocus()
+    }
+
+    fun histForward() {
+        if (histIdx >= history.size) return
+        histIdx++
+        text = if (histIdx < history.size) history[histIdx] else draft
+        outcome = null
+        focus.requestFocus()
     }
 
     fun sendNow(value: String) {
-        val peer = target ?: return
-        if (value.isBlank() || sending) return
+        if (value.isBlank() || sending || !connected) return
         scope.launch {
             sending = true
-            val result = controller.sendInputText(peer, value, pin.ifEmpty { null })
+            val result = controller.sendInputText(value)
             sending = false
-            outcome = result
+            outcome = if (result.ok) null else result
             when {
                 result.ok -> {
+                    history.add(value)
+                    histIdx = history.size
+                    draft = ""
                     text = ""
                     // Keep the keyboard up for the next line.
                     focus.requestFocus()
                 }
-                result.pinRequired -> showPinDialog = true
+                result.message == "token" -> {
+                    // Stale token: switch to the setup view so it can be
+                    // fixed immediately rather than failing every send.
+                    outcome = null
+                    serverState = InputServerState.TokenRejected
+                }
             }
         }
     }
 
     // input-from-web's own dictation shortcuts: a trailing word triggers the
     // action after a pause. Defaults match its built-in word lists.
-    val voiceEnabled = remote?.voiceSendEnabled == true
-    LaunchedEffect(text, voiceEnabled, sending, target?.identityKey) {
+    val voiceEnabled = connected && remote?.voiceSendEnabled == true
+    LaunchedEffect(text, voiceEnabled, sending) {
         if (!voiceEnabled || text.isBlank() || sending) return@LaunchedEffect
         delay(1500)
         val trimmed = text.trimEnd()
         val sendWord = listOf("send", "发送").firstOrNull { trimmed.endsWith(it) }
         val clearWord = listOf("clear", "清除").firstOrNull { trimmed.endsWith(it) }
         when {
-            clearWord != null -> text = ""
+            clearWord != null -> clearText()
             sendWord != null -> {
                 val payload = trimmed.dropLast(sendWord.length).trimEnd()
                 text = payload
@@ -10045,228 +10315,370 @@ private fun InputPage(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        LsexPageHeader(
-            scrolled = false,
-            containerColor = pageBackground(),
-            onBack = onBack,
-            actions = {
-                LsexOutlinedButton(
-                    onClick = { showTargets = true },
-                    enabled = capable.isNotEmpty(),
-                    modifier = Modifier.widthIn(max = 168.dp),
-                ) {
-                    Icon(MaterialSymbols.Outlined.Computer, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        target?.info?.alias ?: strings.inputNoTarget,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                LsexIconButton(
-                    onClick = { showSettings = true },
-                    enabled = target != null,
-                ) {
-                    Icon(
-                        MaterialSymbols.OutlinedFilled.Tune,
-                        contentDescription = strings.inputSettings,
-                    )
-                }
-            },
-        ) { LsexPageTitle(strings.inputFromWeb) }
-
+    Surface(
+        color = pageBackground(),
+        modifier = Modifier.fillMaxSize(),
+    ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
-            if (capable.isEmpty()) {
-                InputTargetsEmptyCard(
-                    probing = probing,
-                    onRefresh = { probeGeneration++ },
-                )
-            } else {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .focusRequester(focus),
-                    placeholder = { Text(strings.inputPlaceholder) },
-                    minLines = 5,
-                )
-                val current = outcome
-                if (current != null) {
-                    val line = when {
-                        current.ok -> strings.inputSent.fill(target?.info?.alias ?: "")
-                        current.pinRequired -> strings.inputPinRequired
-                        current.message == "relayDisabled" -> strings.inputRelayDisabled
-                        current.message == "relayError" -> strings.inputRelayError
-                        else -> strings.inputFailed
-                    }
-                    Text(
-                        line,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (current.ok) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                LsexButton(
-                    onClick = { sendNow(text) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = text.isNotBlank() && !sending && target != null,
+            LsexPageHeader(
+                scrolled = false,
+                containerColor = pageBackground(),
+                onBack = onBack,
+            ) { LsexPageTitle(strings.inputFromWeb) }
+
+            if (connected) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp, bottom = 12.dp),
                 ) {
-                    if (sending) {
-                        ContainedLoadingIndicator(Modifier.size(18.dp))
-                    } else {
-                        Icon(MaterialSymbols.Outlined.Send, contentDescription = null)
+                    // Which input-from-web this phone types into; tapping it
+                    // edits the address and token.
+                    LsexOutlinedButton(onClick = { showServerDialog = true }) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(8.dp),
+                        ) {}
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            serverLabel ?: strings.inputServerNone,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Icon(
+                            MaterialSymbols.Outlined.Expand_more,
+                            contentDescription = strings.inputServer,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(strings.inputSend)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = {
+                            text = it
+                            outcome = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .focusRequester(focus),
+                        placeholder = { Text(strings.inputPlaceholder) },
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        shape = RoundedCornerShape(LsexCornerCard),
+                        minLines = 4,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    // History + feedback strip: char count while typing,
+                    // "position / total" when empty, and the last send error.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LsexIconButton(
+                            onClick = { histBack() },
+                            enabled = histIdx > 0,
+                        ) {
+                            Icon(
+                                MaterialSymbols.Outlined.Chevron_left,
+                                contentDescription = strings.inputPrev,
+                            )
+                        }
+                        val errorText = outcome?.takeIf { !it.ok }?.let { current ->
+                            if (current.message == "token") {
+                                strings.inputServerTokenRejected
+                            } else {
+                                strings.inputFailed
+                            }
+                        }
+                        val infoText = when {
+                            errorText != null -> errorText
+                            text.isNotEmpty() -> strings.inputCharCount.fill(text.length)
+                            history.isNotEmpty() -> {
+                                val position = if (histIdx < history.size) {
+                                    histIdx + 1
+                                } else {
+                                    history.size + 1
+                                }
+                                "$position / ${history.size + 1}"
+                            }
+                            else -> ""
+                        }
+                        Text(
+                            infoText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (errorText != null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                        )
+                        LsexIconButton(
+                            onClick = { histForward() },
+                            enabled = histIdx < history.size,
+                        ) {
+                            Icon(
+                                MaterialSymbols.Outlined.Chevron_right,
+                                contentDescription = strings.inputNext,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LsexButton(
+                            onClick = { sendNow(text) },
+                            modifier = Modifier.weight(1f).height(72.dp),
+                            enabled = text.isNotBlank() && !sending,
+                        ) {
+                            if (sending) {
+                                ContainedLoadingIndicator(Modifier.size(24.dp))
+                            } else {
+                                Icon(
+                                    MaterialSymbols.Outlined.Send,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (sending) strings.inputSending else strings.inputSend,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        LsexIconButton(
+                            onClick = { clearText() },
+                            enabled = text.isNotEmpty(),
+                        ) {
+                            Icon(
+                                MaterialSymbols.Outlined.Delete,
+                                contentDescription = strings.inputClear,
+                            )
+                        }
+                        LsexIconButton(
+                            onClick = { showSettings = true },
+                            enabled = connected,
+                        ) {
+                            Icon(
+                                MaterialSymbols.OutlinedFilled.Tune,
+                                contentDescription = strings.inputSettings,
+                            )
+                        }
+                    }
                 }
+            } else {
+                InputServerSetupView(
+                    configured = configured,
+                    serverLabel = serverLabel,
+                    state = serverState,
+                    onConfigure = { showServerDialog = true },
+                    onScan = {
+                        qrError = null
+                        showQrScanner = true
+                    },
+                    onRetry = { probeGeneration++ },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
 
-    if (showTargets) {
+    if (showServerDialog) {
+        InputServerDialog(
+            initialUrl = settings.inputServerUrl,
+            initialToken = settings.inputServerToken,
+            onDismiss = { showServerDialog = false },
+            onScan = {
+                qrError = null
+                showQrScanner = true
+            },
+            onSave = { url, token -> applyServer(url, token) },
+        )
+    }
+
+    if (showQrScanner) {
         AlertDialog(
-            onDismissRequest = { showTargets = false },
-            title = { Text(strings.inputTarget) },
+            onDismissRequest = {
+                showQrScanner = false
+                qrError = null
+            },
+            title = { Text(strings.inputScanQr) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    capable.forEach { device ->
-                        val selected = device.identityKey == targetKey
-                        val reachable = statuses[device.identityKey]?.reachable == true
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    targetKey = device.identityKey
-                                    outcome = null
-                                    if (device.identityKey != settings.inputTargetKey) {
-                                        controller.updateSettings(
-                                            settings.copy(inputTargetKey = device.identityKey),
-                                        )
-                                    }
-                                    showTargets = false
-                                }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                if (selected) {
-                                    MaterialSymbols.Outlined.Check_circle
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.fillMaxWidth().height(320.dp),
+                    ) {
+                        QrScannerView(
+                            modifier = Modifier.fillMaxSize(),
+                            onCode = { code ->
+                                if (applyScannedCode(code)) {
+                                    showQrScanner = false
+                                    qrError = null
                                 } else {
-                                    MaterialSymbols.Outlined.Computer
-                                },
-                                contentDescription = null,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(device.info.alias)
-                                if (!reachable) {
-                                    Text(
-                                        strings.inputRelayError,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
+                                    qrError = strings.inputScanInvalid
                                 }
-                            }
-                        }
+                            },
+                        )
+                    }
+                    qrError?.let { message ->
+                        Text(
+                            message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showTargets = false }) { Text(strings.close) }
+                TextButton(onClick = {
+                    showQrScanner = false
+                    qrError = null
+                }) { Text(strings.close) }
             },
         )
     }
 
-    if (showSettings && target != null) {
+    if (showSettings && connected) {
         InputSettingsDialog(
             controller = controller,
-            target = target,
-            pin = pin.ifEmpty { null },
             onDismiss = { showSettings = false },
             onLoaded = { remote = it },
         )
     }
-
-    if (showPinDialog) {
-        var pinDraft by remember { mutableStateOf(pin) }
-        AlertDialog(
-            onDismissRequest = { showPinDialog = false },
-            title = { Text(strings.pin) },
-            text = {
-                OutlinedTextField(
-                    value = pinDraft,
-                    onValueChange = { pinDraft = it },
-                    singleLine = true,
-                    label = { Text(strings.pinHint) },
-                )
-            },
-            confirmButton = {
-                LsexButton(onClick = {
-                    pin = pinDraft
-                    showPinDialog = false
-                    // Re-run the last attempt with the PIN attached.
-                    sendNow(text)
-                }) { Text(strings.ok) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPinDialog = false }) { Text(strings.cancel) }
-            },
-        )
-    }
 }
 
-/** Setup card shown while no peer advertises the input relay. */
+/** `http://192.168.1.5:5123/…` → `192.168.1.5:5123` for the server pill. */
+private fun inputServerLabel(url: String): String? {
+    val trimmed = url.trim()
+    if (trimmed.isEmpty()) return null
+    val withoutScheme = trimmed.substringAfter("://", trimmed)
+    return withoutScheme.substringBefore('/').ifEmpty { null }
+}
+
+/**
+ * Shown while the page is not connected: either nothing is configured yet
+ * (the step list) or the configured server is unreachable / refused the
+ * token (the reason plus "edit" and "retry").
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun InputTargetsEmptyCard(
-    probing: Boolean,
-    onRefresh: () -> Unit,
+private fun InputServerSetupView(
+    configured: Boolean,
+    serverLabel: String?,
+    state: InputServerState?,
+    onConfigure: () -> Unit,
+    onScan: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
-    Surface(
-        shape = RoundedCornerShape(LsexCornerCard),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(
-            Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(MaterialSymbols.Outlined.Computer, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    strings.inputNoDevices,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            Text(
-                strings.inputNoDevicesNote,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LsexOutlinedButton(onClick = onRefresh, enabled = !probing) {
-                    Icon(MaterialSymbols.Outlined.Refresh, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.inputRefresh)
-                }
-                if (probing) {
+        MinusTile(RoundedCornerShape(LsexCornerCard)) {
+            Column(
+                // Buttons sit on the card's bottom corner: compensate their
+                // 48dp touch ring so the visible inset stays 16dp.
+                Modifier.padding(MinusCardButtonPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MinusLeadingIcon(MaterialSymbols.OutlinedFilled.Keyboard, active = false)
                     Spacer(Modifier.width(12.dp))
-                    ContainedLoadingIndicator(Modifier.size(20.dp))
+                    Text(
+                        if (configured && serverLabel != null) {
+                            serverLabel
+                        } else {
+                            strings.inputServerSetupTitle
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                if (!configured) {
+                    Text(
+                        strings.inputServerSetupNote,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LsexButton(
+                        onClick = onScan,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            MaterialSymbols.Outlined.Qr_code_scanner,
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(strings.inputScanQr)
+                    }
+                    LsexOutlinedButton(
+                        onClick = onConfigure,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(strings.inputServerConnect)
+                    }
+                } else {
+                    when (state) {
+                        null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            ContainedLoadingIndicator(Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                strings.inputProbing,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        InputServerState.TokenRejected -> Text(
+                            strings.inputServerTokenRejected,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        InputServerState.Unreachable -> Text(
+                            strings.inputServerUnreachable,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        InputServerState.Connected -> Unit
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LsexButton(onClick = onConfigure) {
+                            Text(strings.inputServerEdit)
+                        }
+                        LsexOutlinedButton(onClick = onRetry) {
+                            Icon(MaterialSymbols.Outlined.Refresh, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.retry)
+                        }
+                    }
+                    LsexOutlinedButton(
+                        onClick = onScan,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            MaterialSymbols.Outlined.Qr_code_scanner,
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(strings.inputScanQr)
+                    }
                 }
             }
         }
@@ -10274,7 +10686,86 @@ private fun InputTargetsEmptyCard(
 }
 
 /**
- * input-from-web's settings, edited through the desktop relay.
+ * Address + token of the PC's input-from-web. Pasting the link the program
+ * prints (which carries `?token=`) fills both fields at once.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InputServerDialog(
+    initialUrl: String,
+    initialToken: String,
+    onDismiss: () -> Unit,
+    onScan: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
+    val strings = LocalStrings.current
+    var urlText by remember { mutableStateOf(initialUrl) }
+    var tokenText by remember { mutableStateOf(initialToken) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.inputServer) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = urlText,
+                    onValueChange = { input ->
+                        // Only split when the pasted text actually carries a
+                        // token; normalising partial input on every keystroke
+                        // would rewrite "192…" into "http://192…:5123".
+                        if (input.contains("token=")) {
+                            val parsed = parseInputServer(input, tokenText)
+                            urlText = parsed.url
+                            tokenText = parsed.token
+                        } else {
+                            urlText = input
+                        }
+                    },
+                    label = { Text(strings.inputServerAddress) },
+                    placeholder = { Text(strings.inputServerAddressHint) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = tokenText,
+                    onValueChange = { tokenText = it },
+                    label = { Text(strings.inputServerToken) },
+                    placeholder = { Text(strings.inputServerTokenHint) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LsexOutlinedButton(
+                    onClick = onScan,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        MaterialSymbols.Outlined.Qr_code_scanner,
+                        contentDescription = null,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(strings.inputScanQr)
+                }
+                Text(
+                    strings.inputServerPasteNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            LsexButton(
+                onClick = { onSave(urlText, tokenText) },
+                enabled = urlText.isNotBlank(),
+            ) { Text(strings.inputServerSave) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
+        },
+    )
+}
+
+/**
+ * input-from-web's settings, edited directly over HTTP.
  *
  * Every change is written straight through: the phone does not keep a copy,
  * so the web UI and the phone can never disagree.
@@ -10283,27 +10774,30 @@ private fun InputTargetsEmptyCard(
 @Composable
 private fun InputSettingsDialog(
     controller: LocalSendController,
-    target: DiscoveredDevice,
-    pin: String?,
     onDismiss: () -> Unit,
     onLoaded: (InputRemoteSettings?) -> Unit,
 ) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
+    var reloadToken by remember { mutableStateOf(0) }
     var loaded by remember { mutableStateOf(false) }
     var remote by remember { mutableStateOf<InputRemoteSettings?>(null) }
     var failed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(target.identityKey, pin) {
-        remote = controller.inputSettings(target, pin)
+    LaunchedEffect(reloadToken) {
+        loaded = false
+        failed = false
+        val answer = controller.inputSettings()
+        remote = answer
         loaded = true
-        onLoaded(remote)
+        failed = answer == null
+        onLoaded(answer)
     }
 
     fun save(next: InputRemoteSettings) {
         remote = next
         scope.launch {
-            val answer = controller.updateInputSettings(target, next, pin)
+            val answer = controller.updateInputSettings(next)
             failed = answer == null
             if (answer != null) {
                 remote = answer
@@ -10314,24 +10808,57 @@ private fun InputSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        MaterialSymbols.OutlinedFilled.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        },
         title = { Text(strings.inputSettings) },
         text = {
             when {
-                !loaded -> ContainedLoadingIndicator()
-                remote == null -> Text(
-                    strings.inputRelayError,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                !loaded -> Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ContainedLoadingIndicator()
+                }
+                remote == null -> Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        strings.inputSettingsFailed,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    LsexOutlinedButton(onClick = { reloadToken++ }) {
+                        Icon(MaterialSymbols.Outlined.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.retry)
+                    }
+                }
                 else -> {
                     val current = remote!!
                     Column(
                         Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            strings.inputMethod,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        MinusGroupHeader(strings.inputMethod)
                         ConnectedChoiceGroup(
                             options = listOf(
                                 MaterialSymbols.Outlined.Edit to strings.inputMethodType,
@@ -10344,14 +10871,8 @@ private fun InputSettingsDialog(
                                 save(current.copy(method = if (it == 1) "clipboard" else "type"))
                             },
                         )
-                        InputSwitchRow(
-                            title = strings.inputAutoPaste,
-                            checked = current.autoPaste,
-                        ) { save(current.copy(autoPaste = it)) }
-                        Text(
-                            strings.inputPasteKey,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        Spacer(Modifier.height(16.dp))
+                        MinusGroupHeader(strings.inputPasteKey)
                         ConnectedChoiceGroup(
                             options = listOf(
                                 MaterialSymbols.Outlined.Content_copy to "Ctrl+V",
@@ -10367,14 +10888,35 @@ private fun InputSettingsDialog(
                                 )
                             },
                         )
-                        InputSwitchRow(
-                            title = strings.inputAutoEnter,
-                            checked = current.autoPressEnter,
-                        ) { save(current.copy(autoPressEnter = it)) }
-                        InputSwitchRow(
-                            title = strings.inputVoiceSend,
-                            checked = current.voiceSendEnabled,
-                        ) { save(current.copy(voiceSendEnabled = it)) }
+                        Spacer(Modifier.height(16.dp))
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(
+                                ListItemDefaults.SegmentedGap,
+                            ),
+                        ) {
+                            MinusSwitchRow(
+                                index = 0,
+                                count = 3,
+                                icon = MaterialSymbols.OutlinedFilled.Content_paste,
+                                title = strings.inputAutoPaste,
+                                checked = current.autoPaste,
+                            ) { save(current.copy(autoPaste = it)) }
+                            MinusSwitchRow(
+                                index = 1,
+                                count = 3,
+                                icon = MaterialSymbols.OutlinedFilled.Keyboard_return,
+                                title = strings.inputAutoEnter,
+                                checked = current.autoPressEnter,
+                            ) { save(current.copy(autoPressEnter = it)) }
+                            MinusSwitchRow(
+                                index = 2,
+                                count = 3,
+                                icon = MaterialSymbols.OutlinedFilled.Mic,
+                                title = strings.inputVoiceSend,
+                                checked = current.voiceSendEnabled,
+                            ) { save(current.copy(voiceSendEnabled = it)) }
+                        }
+                        Spacer(Modifier.height(12.dp))
                         Text(
                             strings.inputSettingsRemoteNote,
                             style = MaterialTheme.typography.bodySmall,
@@ -10382,9 +10924,10 @@ private fun InputSettingsDialog(
                         )
                         if (failed) {
                             Text(
-                                strings.inputFailed,
+                                strings.inputSettingsFailed,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 6.dp),
                             )
                         }
                     }
@@ -10395,19 +10938,4 @@ private fun InputSettingsDialog(
             TextButton(onClick = onDismiss) { Text(strings.done) }
         },
     )
-}
-
-@Composable
-private fun InputSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
 }

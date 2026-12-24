@@ -50,7 +50,8 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="LocalSend Expressive"
-        android:theme="@style/Theme.LocalSendExpressive.Splash">
+        android:theme="@style/Theme.LocalSendExpressive.Splash"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

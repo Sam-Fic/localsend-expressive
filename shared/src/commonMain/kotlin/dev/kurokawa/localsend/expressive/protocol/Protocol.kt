@@ -36,15 +36,6 @@ object ProtocolConstants {
     /** The receiver's desired send order for a session (drag-reorder sync). */
     const val PATH_LSEX_ORDER = "/api/lsex/v1/order"
 
-    // ── LSEx extension: input relay ──
-    // A phone sends text to a desktop LSEx that relays it to a local
-    // input-from-web server (which does the actual keystroke injection).
-    // Only advertised when the desktop enables the relay, so official
-    // peers and other builds never touch these routes.
-    const val PATH_LSEX_INPUT_STATUS = "/api/lsex/v1/input-status"
-    const val PATH_LSEX_INPUT_SETTINGS = "/api/lsex/v1/input-settings"
-    const val PATH_LSEX_INPUT_SEND = "/api/lsex/v1/input-send"
-
     /** Header carrying the hex SHA-256 of one chunk's bytes. */
     const val HEADER_CHUNK_SHA256 = "X-Chunk-Sha256"
 }

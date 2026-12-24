@@ -19,19 +19,14 @@ data class AppSettings(
     val pin: String = "",
     /** Serve the Download API (web send) endpoints. */
     val downloadApi: Boolean = false,
-    // ── Input relay (desktop): phone text → local input-from-web ──
-    /** Relay LSEx input requests to a local input-from-web server. */
-    val inputRelayEnabled: Boolean = false,
+    // ── Input from web: phone → the PC's input-from-web server (direct HTTP) ──
     /**
-     * input-from-web base URL. Empty = resolve automatically: the Flask app
-     * binds to this machine's LAN address (not loopback), so the relay
-     * derives `http://<lan-ip>:5123` when this is left blank.
+     * Base address of the input-from-web server, e.g. `http://192.168.1.5:5123`.
+     * Empty = not configured yet; the input page shows the setup form.
      */
-    val inputRelayUrl: String = "",
-    /** input-from-web security token; empty = that server runs without one. */
-    val inputRelayToken: String = "",
-    /** Phone: identityKey of the last device used as the input target. */
-    val inputTargetKey: String = "",
+    val inputServerUrl: String = "",
+    /** input-from-web security token (its printed URL's `?token=` value). */
+    val inputServerToken: String = "",
     /** Skip the accept prompt for senders whose fingerprint is a favorite. */
     val autoAcceptFavorites: Boolean = false,
     /** Quick Save: skip the accept prompt for everyone (official feature). */

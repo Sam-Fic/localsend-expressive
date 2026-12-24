@@ -9,8 +9,6 @@ import dev.kurokawa.localsend.expressive.protocol.ChunkStatusDto
 import dev.kurokawa.localsend.expressive.protocol.FileDto
 import dev.kurokawa.localsend.expressive.protocol.LocalSendJson
 import dev.kurokawa.localsend.expressive.protocol.LsexCapabilitiesDto
-import dev.kurokawa.localsend.expressive.protocol.LsexInputResultDto
-import dev.kurokawa.localsend.expressive.protocol.LsexInputStatusDto
 import dev.kurokawa.localsend.expressive.protocol.PrepareDownloadResponseDto
 import dev.kurokawa.localsend.expressive.protocol.PrepareUploadRequestDto
 import dev.kurokawa.localsend.expressive.protocol.PrepareUploadResponseDto
@@ -22,7 +20,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.connector
@@ -32,7 +29,6 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveChannel
-import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
@@ -153,12 +149,6 @@ class ReceiveServer(
     /** Wrong-PIN count per IP for the download API (upstream check_pin). */
     private val webPinAttempts = ConcurrentHashMap<String, Int>()
 
-    /** Desktop: forwards phone text to the local input-from-web server. */
-    private val inputRelay = InputRelay(settingsProvider)
-
-    /** Wrong-PIN count per IP for the input relay (same policy as the Download API). */
-    private val inputPinAttempts = ConcurrentHashMap<String, Int>()
-
     /**
      * The offered files with their stable ids. The official server
      * assigns the ids once when the share is built; ours are cached
@@ -203,45 +193,6 @@ class ReceiveServer(
                 HttpStatusCode.Unauthorized
             }
         }
-    }
-
-    /**
-     * Guards the input relay routes: LAN allow-list, the relay switch, and
-     * the app PIN when one is set (the same 401/429 policy as the Download
-     * API). Answers the error itself and returns false when refused.
-     */
-    private suspend fun ApplicationCall.allowInput(given: String?): Boolean {
-        val remoteIp = request.local.remoteHost
-        if (!ipAllowed(remoteIp)) {
-            respond(HttpStatusCode.Forbidden)
-            return false
-        }
-        val current = settingsProvider()
-        if (!current.inputRelayEnabled) {
-            respond(HttpStatusCode.Forbidden)
-            return false
-        }
-        val required = current.pin
-        if (required.isEmpty()) return true
-        val failures = inputPinAttempts[remoteIp] ?: 0
-        if (failures >= MAX_PIN_FAILURES) {
-            respond(HttpStatusCode.TooManyRequests)
-            return false
-        }
-        if (given == required) {
-            inputPinAttempts.remove(remoteIp)
-            return true
-        }
-        inputPinAttempts[remoteIp] = failures + 1
-        respond(HttpStatusCode.Unauthorized)
-        return false
-    }
-
-    /** Maps an input-from-web status onto the machine-readable relay error. */
-    private fun upstreamError(status: Int): String = when (status) {
-        0 -> "unreachable"
-        403 -> "token"
-        else -> "upstream:$status"
     }
 
     private fun prepareDownloadResponse(sessionId: String): PrepareDownloadResponseDto {
@@ -554,10 +505,6 @@ class ReceiveServer(
                     LsexCapabilitiesDto(
                         chunked = true,
                         chunkSize = TransferMath.CHUNK_SIZE,
-                        // Only advertise the input relay while it is switched
-                        // on: a phone lists this device as an input target
-                        // based on this flag alone.
-                        input = settingsProvider().inputRelayEnabled,
                     ),
                 )
             }
@@ -661,70 +608,6 @@ class ReceiveServer(
                 call.respond(
                     dev.kurokawa.localsend.expressive.protocol.ReceiveOrderDto(orderProvider()),
                 )
-            }
-
-            // ── LSEx extension: input relay ─────────────────────────────
-            // A phone sends text here; the desktop forwards it to the local
-            // input-from-web, which does the keystroke injection. The status
-            // route stays PIN-free (no sensitive data) so the phone can list
-            // targets before the user has typed a PIN.
-
-            get(ProtocolConstants.PATH_LSEX_INPUT_STATUS) {
-                val remoteIp = call.request.local.remoteHost
-                if (!ipAllowed(remoteIp)) {
-                    call.respond(HttpStatusCode.Forbidden)
-                    return@get
-                }
-                val enabled = settingsProvider().inputRelayEnabled
-                call.respond(
-                    LsexInputStatusDto(
-                        enabled = enabled,
-                        reachable = enabled && inputRelay.ping(),
-                    ),
-                )
-            }
-
-            get(ProtocolConstants.PATH_LSEX_INPUT_SETTINGS) {
-                if (!call.allowInput(call.request.queryParameters["pin"])) return@get
-                val body = inputRelay.getSettingsRaw()
-                if (body == null) {
-                    call.respond(
-                        HttpStatusCode.BadGateway,
-                        LsexInputResultDto(ok = false, error = "unreachable"),
-                    )
-                } else {
-                    call.respondText(body, ContentType.Application.Json)
-                }
-            }
-
-            post(ProtocolConstants.PATH_LSEX_INPUT_SETTINGS) {
-                if (!call.allowInput(call.request.queryParameters["pin"])) return@post
-                // Forwarded verbatim: the phone speaks input-from-web's own
-                // snake_case document (InputRemoteSettings).
-                val (status, body) = inputRelay.postSettingsRaw(call.receiveText())
-                if (status == 200) {
-                    call.respondText(body, ContentType.Application.Json)
-                } else {
-                    call.respond(
-                        HttpStatusCode.BadGateway,
-                        LsexInputResultDto(ok = false, error = upstreamError(status)),
-                    )
-                }
-            }
-
-            post(ProtocolConstants.PATH_LSEX_INPUT_SEND) {
-                if (!call.allowInput(call.request.queryParameters["pin"])) return@post
-                // {"text": "..."} is the same key input-from-web's /send
-                // expects, so the body goes through unchanged.
-                val (status, _) = inputRelay.sendRaw(call.receiveText())
-                if (status == 200) {
-                    call.respond(LsexInputResultDto(ok = true))
-                } else {
-                    call.respond(
-                        HttpStatusCode.BadGateway,
-                        LsexInputResultDto(ok = false, error = upstreamError(status)),
-                    )
-                }
             }
 
             post(ProtocolConstants.PATH_LSEX_FINISH_FILE) {

@@ -15,10 +15,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
@@ -36,11 +35,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -49,6 +45,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -69,15 +66,27 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kurokawa.localsend.expressive.theme.LsexCornerCard
 import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
@@ -134,6 +143,26 @@ import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
  * the label wrapped mid-word (Ernest's v0.6.0 screenshot). The filled
  * selected shape already communicates the choice.
  */
+/**
+ * Single-line label for segmented buttons: fits normally when there is
+ * room, scrolls continuously on one line when the segment is too narrow.
+ * `TextOverflow.Marquee` no longer exists in ui-text 1.13 — use
+ * `Modifier.basicMarquee` instead, with Clip overflow and softWrap off.
+ */
+@Composable
+fun LsexMarqueeText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        modifier = modifier.basicMarquee(iterations = Int.MAX_VALUE),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun QuickSaveConnectedGroup(
@@ -166,7 +195,7 @@ fun QuickSaveConnectedGroup(
                 ),
                 modifier = Modifier.weight(1f).padding(horizontal = 1.dp),
             ) {
-                Text(label, maxLines = 1, softWrap = false)
+                LsexMarqueeText(label)
             }
         }
     }
@@ -398,18 +427,140 @@ private val LsexMenuMinWidth: Dp = 140.dp
 private val LsexMenuMaxWidth: Dp = 280.dp
 
 /**
- * Records where the finger went down so [LsexMenuPopup] can anchor its
- * bubble at the tap point (same behaviour as ETA's `trackPressPosition`
- * / KernelSU's `OffsetAnchoredExpressiveMenu`), instead of always
- * opening from the anchor's top-start corner.
+ * Air between the trigger's bottom edge and the bubble's top edge.
  *
- * Apply it to the anchor's wrapper Box:
- * `Box(Modifier.trackPressPosition { anchorOffset = it.round() }) { … }`.
+ * Zero gap read as a glitch: the bubble's 36dp corner arc sat flush on the
+ * button and the two surfaces merged into one shape.
  */
-fun Modifier.trackPressPosition(onPress: (Offset) -> Unit): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        onPress(down.position)
+private val LsexMenuAnchorGap: Dp = 8.dp
+
+/** Minimum distance kept between the bubble and the window edge. */
+private val LsexMenuWindowMargin: Dp = 8.dp
+
+/**
+ * How far an open menu dims the page behind it.
+ *
+ * Deliberately the same as the platform dialog dim: Compose dialogs run on
+ * `FloatingDialogWindowTheme`, which only flips `backgroundDimEnabled` on
+ * and keeps the framework `backgroundDimAmount` of 0.6. A menu and an
+ * AlertDialog must darken the page by the same amount, otherwise opening a
+ * picker bubble reads as "the app forgot to block the content".
+ */
+private const val LsexMenuScrimDim = 0.6f
+
+/**
+ * Counts the menus that are currently open, so the app root can paint ONE
+ * scrim for all of them.
+ *
+ * Why it lives at the root: a menu is a Popup **window**. It has no scrim
+ * of its own, and a scrim drawn next to the bubble would be clipped to the
+ * bubble's parent — every anchor here sits inside a list row or a top bar,
+ * so that scrim would cover a 72dp row, not the screen. The only surface
+ * that is guaranteed to cover the whole window and still sit BELOW the
+ * popup window is the app root, hence [LsexMenuScrimLayer] + this counter.
+ */
+@Stable
+class LsexMenuScrimState {
+    private val openCount = mutableIntStateOf(0)
+
+    /** True while at least one menu is open. */
+    val active: Boolean get() = openCount.intValue > 0
+
+    internal fun onMenuOpened() {
+        openCount.intValue++
+    }
+
+    internal fun onMenuClosed() {
+        openCount.intValue = (openCount.intValue - 1).coerceAtLeast(0)
+    }
+}
+
+/**
+ * The menu scrim controller, provided by the app root. `null` — the
+ * default — means "this host paints no menu scrim": previews and isolated
+ * hosts keep working, the menu just opens without a dim.
+ */
+val LocalLsexMenuScrim = staticCompositionLocalOf<LsexMenuScrimState?> { null }
+
+/**
+ * Places a menu bubble against its trigger BOX, not against the finger.
+ *
+ * Anchoring at the press point put the bubble's top-left corner inside the
+ * button that opened it: the bubble's top edge landed 1px inside the
+ * button's bottom edge (no air) and, because the bubble is wider than a
+ * trailing chevron button, its right edge ran 11px past the button
+ * (Ernest's Send-menu report). The library's default provider also
+ * start-aligns the bubble to the anchor, which is wrong for any trigger
+ * that sits on the screen's trailing edge.
+ *
+ * The rules here:
+ *  - the bubble hangs [LsexMenuAnchorGap] below the trigger, flipping
+ *    above it when it would not fit and the other side has room;
+ *  - the bubble's END edge lines up with the trigger's END edge, so a
+ *    trailing button's menu grows inward instead of off the screen;
+ *  - everything stays [LsexMenuWindowMargin] clear of the window edges;
+ *  - the scale-in origin points at the edge facing the trigger.
+ *
+ * The anchor is whatever box wraps the trigger — this popup must be the
+ * trigger box's direct child for the anchor bounds to be the button's
+ * bounds.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private class LsexMenuPositionProvider(
+    private val density: Density,
+) : DropdownMenuPopupPositionProvider {
+    private var origin by mutableStateOf(TransformOrigin.Center)
+
+    override val transformOrigin: TransformOrigin get() = origin
+
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val gap = with(density) { LsexMenuAnchorGap.roundToPx() }
+        val margin = with(density) { LsexMenuWindowMargin.roundToPx() }
+
+        val endAligned =
+            if (layoutDirection == LayoutDirection.Ltr) {
+                anchorBounds.right - popupContentSize.width
+            } else {
+                anchorBounds.left
+            }
+        val x = endAligned.coerceIn(
+            margin,
+            (windowSize.width - margin - popupContentSize.width).coerceAtLeast(margin),
+        )
+
+        val below = anchorBounds.bottom + gap
+        val above = anchorBounds.top - gap - popupContentSize.height
+        val y = when {
+            below + popupContentSize.height <= windowSize.height - margin -> below
+            above >= margin -> above
+            else -> below
+        }.coerceIn(
+            margin,
+            (windowSize.height - margin - popupContentSize.height).coerceAtLeast(margin),
+        )
+
+        // Scale out of the corner that touches the trigger.
+        val facingY = if (y >= anchorBounds.bottom) anchorBounds.bottom else anchorBounds.top
+        val pivotX =
+            if (popupContentSize.width > 0) {
+                (anchorBounds.center.x - x).toFloat() / popupContentSize.width
+            } else {
+                0.5f
+            }
+        val pivotY =
+            if (popupContentSize.height > 0) {
+                (facingY - y).toFloat() / popupContentSize.height
+            } else {
+                0.5f
+            }
+        origin = TransformOrigin(pivotX.coerceIn(0f, 1f), pivotY.coerceIn(0f, 1f))
+
+        return IntOffset(x, y)
     }
 }
 
@@ -420,11 +571,9 @@ fun Modifier.trackPressPosition(onPress: (Offset) -> Unit): Modifier = pointerIn
  * the bubble is exactly as wide as its content. The min/max width
  * constraints below restore a sane bubble size.
  *
- * [anchorOffset] is the press position inside the anchor's Box (record
- * it with [trackPressPosition]). The popup's anchor node is moved to
- * that offset inside a zero-size layout, so the bubble opens from where
- * the finger landed and the library's position provider still handles
- * flipping / edge clamping.
+ * Compose it INSIDE the box that wraps the trigger: the popup anchors to
+ * its parent's bounds, and [LsexMenuPositionProvider] hangs the bubble
+ * under that box with a gap, end-aligned to it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -432,27 +581,56 @@ fun LsexMenuPopup(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    anchorOffset: IntOffset = IntOffset.Zero,
     maxHeight: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(
-        modifier = Modifier.layout { measurable, _ ->
-            val placeable = measurable.measure(Constraints())
-            layout(0, 0) {
-                placeable.place(anchorOffset.x, anchorOffset.y)
-            }
-        },
-    ) {
-        DropdownMenuPopup(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            modifier = modifier
-                .widthIn(min = LsexMenuMinWidth, max = LsexMenuMaxWidth)
-                .then(maxHeight?.let { height -> Modifier.heightIn(max = height) } ?: Modifier),
-            content = content,
-        )
+    // The bubble is a window of its own; the dim behind it is painted by
+    // the root ([LsexMenuScrimLayer]). Register on open, release on close
+    // so the root never keeps a scrim after the menu is gone.
+    val scrim = LocalLsexMenuScrim.current
+    DisposableEffect(expanded) {
+        if (expanded) scrim?.onMenuOpened()
+        onDispose { if (expanded) scrim?.onMenuClosed() }
     }
+    val density = LocalDensity.current
+    val positionProvider = remember(density) { LsexMenuPositionProvider(density) }
+    DropdownMenuPopup(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        popupPositionProvider = positionProvider,
+        modifier = modifier
+            .widthIn(min = LsexMenuMinWidth, max = LsexMenuMaxWidth)
+            .then(maxHeight?.let { height -> Modifier.heightIn(max = height) } ?: Modifier),
+        content = content,
+    )
+}
+
+/**
+ * The full-screen scrim behind open menus.
+ *
+ * Compose this as the LAST child of the app root: that is what puts it
+ * over every page, the bottom bar and the transfer pill, while the menu's
+ * own popup window still draws on top of it. It never takes touches — the
+ * menu popup is focusable, so outside taps arrive there as ACTION_OUTSIDE
+ * and dismiss the menu; the scrim only has to darken.
+ */
+@Composable
+fun LsexMenuScrimLayer(state: LsexMenuScrimState) {
+    val active = state.active
+    val progress by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        // Fast enough to be in place before the bubble finishes its scale,
+        // slow enough that dismissing does not flash the page back.
+        animationSpec = tween(durationMillis = if (active) 120 else 160),
+        label = "lsexMenuScrim",
+    )
+    if (progress <= 0f) return
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = progress }
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = LsexMenuScrimDim)),
+    )
 }
 
 /**

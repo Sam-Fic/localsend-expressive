@@ -571,6 +571,11 @@ internal fun AppScaffold(
         }
     }
 
+    // One menu scrim for the whole app: menus are popup windows with no
+    // scrim of their own, so the root paints the dim and the popup window
+    // still draws above it (see LsexMenuScrimState in Expressive.kt).
+    val menuScrim = remember { LsexMenuScrimState() }
+
     // A root Surface, not just a background paint: the Surface is what
     // provides LocalContentColor (onBackground) to bare Texts. Without
     // it, headings outside cards fell back to the composition default —
@@ -586,6 +591,7 @@ internal fun AppScaffold(
     // plain background, so this is the value the covering routes inherit.
     CompositionLocalProvider(
         LocalPageBackground provides MaterialTheme.colorScheme.background,
+        LocalLsexMenuScrim provides menuScrim,
     ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
@@ -867,6 +873,9 @@ internal fun AppScaffold(
         }
     }
     }
+        // Above every page, the bottom bar and the transfer pill; the
+        // menu's popup window still draws on top of it.
+        LsexMenuScrimLayer(menuScrim)
     }
 
     }
@@ -1232,7 +1241,7 @@ private fun ConnectedChoiceGroup(
                 Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 if (!compactLabels || index == selectedIndex) {
                     Spacer(Modifier.width(6.dp))
-                    Text(label, maxLines = 1, softWrap = false)
+                    LsexMarqueeText(label)
                 }
             }
         }
@@ -1846,8 +1855,11 @@ internal fun HomeScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme
                                         .onSurfaceVariant,
+                                    // No horizontal padding: the list already
+                                    // carries the page's 16dp, so extra inset
+                                    // left this text hanging off the card edge.
                                     modifier = Modifier.padding(
-                                        horizontal = 16.dp, vertical = 4.dp,
+                                        vertical = 4.dp,
                                     ),
                                 )
                             }
@@ -1855,7 +1867,6 @@ internal fun HomeScreen(
                             Text(strings.nothingYetFinished,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
                     } else {
@@ -2400,8 +2411,9 @@ private fun FilterMenuButton(
 ) {
     val strings = LocalStrings.current
     var open by remember { mutableStateOf(false) }
-    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
-    Box(modifier = Modifier.trackPressPosition { anchorOffset = it.round() }) {
+    // The trigger's box is the popup's anchor: the bubble hangs under the
+    // button, end-aligned to it (see LsexMenuPositionProvider).
+    Box {
         LsexIconButton(onClick = { open = true }) {
             Icon(MaterialSymbols.Outlined.Filter_alt, contentDescription = strings.filter)
         }
@@ -2411,7 +2423,6 @@ private fun FilterMenuButton(
         LsexMenuPopup(
             expanded = open,
             onDismissRequest = { open = false },
-            anchorOffset = anchorOffset,
         ) {
             LsexMenuGroup {
                 options.forEachIndexed { index, label ->
@@ -2454,19 +2465,19 @@ private fun SortMenuButton(
 ) {
     val strings = LocalStrings.current
     var open by remember { mutableStateOf(false) }
-    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
     val hasFolderToggle = onlyThisFolder != null && onOnlyThisFolder != null
     // One flat list of entries so the library can hand out the right
     // corner geometry to each row (leading / middle / trailing).
     val entryCount = BrowseSort.entries.size + 1 + (if (hasFolderToggle) 1 else 0)
-    Box(modifier = Modifier.trackPressPosition { anchorOffset = it.round() }) {
+    // The trigger's box is the popup's anchor: the bubble hangs under the
+    // button, end-aligned to it (see LsexMenuPositionProvider).
+    Box {
         LsexIconButton(onClick = { open = true }) {
             Icon(MaterialSymbols.Outlined.Sort, contentDescription = strings.sort)
         }
         LsexMenuPopup(
             expanded = open,
             onDismissRequest = { open = false },
-            anchorOffset = anchorOffset,
         ) {
             LsexMenuGroup {
                 BrowseSort.entries.forEachIndexed { index, mode ->
@@ -4872,6 +4883,47 @@ private fun minusRowShapes(resting: RoundedCornerShape): ListItemShapes {
 }
 
 /**
+ * Optical right-bearing of the two Material Symbols glyphs used as row
+ * trailing icons, at the 24dp icon size.
+ *
+ * A Material Symbols glyph does not fill its 24dp box: `chevron_right`'s
+ * ink stops at x = 616 / 960 of the box (8.6dp before the right edge),
+ * `expand_more` / `expand_less` at 720 / 960 (6dp). A trailing ICON is
+ * laid out by that box; a trailing VALUE TEXT is laid out by its ink —
+ * the text's last pixel IS its edge. Measured on a 1080px screen: value
+ * text ends at 994px, the chevron's ink at 972px. That 22px gap is the
+ * whole bug — the value hugs the card edge, the chevron floats ~8dp
+ * inside it, and a column of both reads as two different right margins.
+ */
+private val LsexChevronRightBearing = 8.6.dp
+private val LsexExpandChevronBearing = 6.dp
+
+/**
+ * A row trailing icon that lands on the SAME optical right edge as a
+ * trailing value text.
+ *
+ * Slides the 24dp box right by the glyph's own right bearing, so the
+ * INK — not the box — ends on the row's [LsexRowEndInset] line: the
+ * line the leading chip, the value text and the [PillChevron] pill
+ * already sit on (DESIGN_SPEC §7). The box keeps its 24dp size and the
+ * row keeps its clickable area; only the drawing moves, by less than
+ * the 16dp end inset, so nothing clips.
+ */
+@Composable
+private fun LsexTrailingIcon(
+    icon: ImageVector,
+    tint: Color,
+    bearing: Dp,
+) {
+    Icon(
+        icon,
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier.offset(x = bearing),
+    )
+}
+
+/**
  * A Minus-style navigation row.
  *
  * Built on the official [SegmentedListItem] rather than a Surface with
@@ -4916,14 +4968,14 @@ private fun MinusNavRow(
         },
         trailing = {
             when {
-                expanded != null -> Icon(
+                expanded != null -> LsexTrailingIcon(
                     if (expanded) {
                         MaterialSymbols.Outlined.Expand_less
                     } else {
                         MaterialSymbols.Outlined.Expand_more
                     },
-                    contentDescription = null,
                     tint = scheme.onSurfaceVariant,
+                    bearing = LsexExpandChevronBearing,
                 )
                 value != null -> Text(
                     value,
@@ -4935,10 +4987,10 @@ private fun MinusNavRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                else -> Icon(
+                else -> LsexTrailingIcon(
                     MaterialSymbols.Outlined.Chevron_right,
-                    contentDescription = null,
                     tint = scheme.onSurfaceVariant,
+                    bearing = LsexChevronRightBearing,
                 )
             }
         },
@@ -5015,7 +5067,6 @@ private fun MinusPickerRow(
     onSelect: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
     // Long pickers (the language list has ~50 entries) scroll inside the
     // bubble; cap the bubble at half the window so it never runs off-screen.
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
@@ -5026,7 +5077,9 @@ private fun MinusPickerRow(
     } else {
         420.dp
     }
-    Box(modifier = Modifier.trackPressPosition { anchorOffset = it.round() }) {
+    // The row is the popup's anchor: the bubble hangs under the row,
+    // end-aligned to it (see LsexMenuPositionProvider).
+    Box {
         MinusNavRow(
             shape = minusGroupShape(index = index, count = count),
             icon = icon,
@@ -5038,7 +5091,6 @@ private fun MinusPickerRow(
         LsexMenuPopup(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            anchorOffset = anchorOffset,
             maxHeight = maxMenuHeight,
         ) {
             LsexMenuGroup(scrollable = true) {
@@ -5245,7 +5297,7 @@ private fun MinusThemeModeGroup(
                     modifier = Modifier.size(ToggleButtonDefaults.IconSize),
                 )
                 Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
-                Text(label, maxLines = 1)
+                LsexMarqueeText(label)
             }
         }
     }
@@ -8290,7 +8342,6 @@ internal fun ShareScreen(
     var selectionExpanded by rememberSaveable { mutableStateOf(true) }
     var confirmClearSelection by remember { mutableStateOf(false) }
     var sendMenuOpen by remember { mutableStateOf(false) }
-    var sendMenuAnchor by remember { mutableStateOf(IntOffset.Zero) }
     val clipboard = rememberClipboardText()
 
     LaunchedEffect(Unit) { controller.refreshDiscovery() }
@@ -8513,8 +8564,10 @@ internal fun ShareScreen(
                 )
                 // The official expressive SplitButton: leading = Send,
                 // trailing = a toggle whose chevron spins as its menu
-                // opens and whose shape morphs to a full pill.
-                Box(modifier = Modifier.trackPressPosition { sendMenuAnchor = it.round() }) {
+                // opens and whose shape morphs to a full pill. The box is
+                // the popup's anchor, so the bubble hangs 8dp under the
+                // button and its right edge lines up with the chevron's.
+                Box {
                     SplitButtonLayout(
                         leadingButton = {
                             SplitButtonDefaults.LeadingButton(
@@ -8547,7 +8600,6 @@ internal fun ShareScreen(
                     LsexMenuPopup(
                         expanded = sendMenuOpen,
                         onDismissRequest = { sendMenuOpen = false },
-                        anchorOffset = sendMenuAnchor,
                     ) {
                         LsexMenuGroup {
                             LsexMenuItem(
@@ -8971,8 +9023,11 @@ internal fun ShareScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme
                                         .onSurfaceVariant,
+                                    // No horizontal padding: the list already
+                                    // carries the page's 16dp, so extra inset
+                                    // left this text hanging off the card edge.
                                     modifier = Modifier.padding(
-                                        horizontal = 16.dp, vertical = 4.dp,
+                                        vertical = 4.dp,
                                     ),
                                 )
                             }

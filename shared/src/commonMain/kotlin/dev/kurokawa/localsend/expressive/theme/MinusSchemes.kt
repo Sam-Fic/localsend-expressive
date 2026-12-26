@@ -55,6 +55,18 @@ private val PinkLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFF5E4EA),
     surfaceContainerHighest = Color(0xFFF1DDE5),
     surfaceTint = Color(0xFFB40084),
+    primaryFixed = Color(0xFFFFD8E9),
+    primaryFixedDim = Color(0xFFFFAED9),
+    onPrimaryFixed = Color(0xFF3C002A),
+    onPrimaryFixedVariant = Color(0xFF890064),
+    secondaryFixed = Color(0xFFFCD9E8),
+    secondaryFixedDim = Color(0xFFDFBECC),
+    onSecondaryFixed = Color(0xFF291620),
+    onSecondaryFixedVariant = Color(0xFF58404B),
+    tertiaryFixed = Color(0xFFF4D9FF),
+    tertiaryFixedDim = Color(0xFFDBBBEA),
+    onTertiaryFixed = Color(0xFF281235),
+    onTertiaryFixedVariant = Color(0xFF563D64),
 )
 
 private val PinkDarkScheme = darkColorScheme(
@@ -94,6 +106,18 @@ private val PinkDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF261D21),
     surfaceContainerHighest = Color(0xFF2E2328),
     surfaceTint = Color(0xFFFFAED9),
+    primaryFixed = Color(0xFFFFD8E9),
+    primaryFixedDim = Color(0xFFFFAED9),
+    onPrimaryFixed = Color(0xFF3C002A),
+    onPrimaryFixedVariant = Color(0xFF890064),
+    secondaryFixed = Color(0xFFFCD9E8),
+    secondaryFixedDim = Color(0xFFDFBECC),
+    onSecondaryFixed = Color(0xFF291620),
+    onSecondaryFixedVariant = Color(0xFF58404B),
+    tertiaryFixed = Color(0xFFF4D9FF),
+    tertiaryFixedDim = Color(0xFFDBBBEA),
+    onTertiaryFixed = Color(0xFF281235),
+    onTertiaryFixedVariant = Color(0xFF563D64),
 )
 
 private val PinkNeutralLightScheme = lightColorScheme(
@@ -133,6 +157,18 @@ private val PinkNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFEEE6E8),
     surfaceContainerHighest = Color(0xFFE9E0E2),
     surfaceTint = Color(0xFFB30083),
+    primaryFixed = Color(0xFFFFD8E9),
+    primaryFixedDim = Color(0xFFFFAED9),
+    onPrimaryFixed = Color(0xFF3C002A),
+    onPrimaryFixedVariant = Color(0xFF890063),
+    secondaryFixed = Color(0xFFEAE0E3),
+    secondaryFixedDim = Color(0xFFCEC4C7),
+    onSecondaryFixed = Color(0xFF1F1A1D),
+    onSecondaryFixedVariant = Color(0xFF4B4548),
+    tertiaryFixed = Color(0xFFF2DBFA),
+    tertiaryFixedDim = Color(0xFFD5BFDD),
+    onTertiaryFixed = Color(0xFF24162C),
+    onTertiaryFixedVariant = Color(0xFF514159),
 )
 
 private val PinkNeutralDarkScheme = darkColorScheme(
@@ -172,6 +208,18 @@ private val PinkNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF221F20),
     surfaceContainerHighest = Color(0xFF292526),
     surfaceTint = Color(0xFFFFAED9),
+    primaryFixed = Color(0xFFFFD8E9),
+    primaryFixedDim = Color(0xFFFFAED9),
+    onPrimaryFixed = Color(0xFF3C002A),
+    onPrimaryFixedVariant = Color(0xFF890063),
+    secondaryFixed = Color(0xFFEAE0E3),
+    secondaryFixedDim = Color(0xFFCEC4C7),
+    onSecondaryFixed = Color(0xFF1F1A1D),
+    onSecondaryFixedVariant = Color(0xFF4B4548),
+    tertiaryFixed = Color(0xFFF2DBFA),
+    tertiaryFixedDim = Color(0xFFD5BFDD),
+    onTertiaryFixed = Color(0xFF24162C),
+    onTertiaryFixedVariant = Color(0xFF514159),
 )
 
 private val RedLightScheme = lightColorScheme(
@@ -211,6 +259,18 @@ private val RedLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFF0E6E4),
     surfaceContainerHighest = Color(0xFFEBE0DE),
     surfaceTint = Color(0xFFC00005),
+    primaryFixed = Color(0xFFFFDAD5),
+    primaryFixedDim = Color(0xFFFFB4A9),
+    onPrimaryFixed = Color(0xFF410000),
+    onPrimaryFixedVariant = Color(0xFF930003),
+    secondaryFixed = Color(0xFFEDE0DE),
+    secondaryFixedDim = Color(0xFFD0C4C2),
+    onSecondaryFixed = Color(0xFF201A19),
+    onSecondaryFixedVariant = Color(0xFF4D4544),
+    tertiaryFixed = Color(0xFFFFD8E6),
+    tertiaryFixedDim = Color(0xFFE7BBCB),
+    onTertiaryFixed = Color(0xFF2D131F),
+    onTertiaryFixedVariant = Color(0xFF5E3D4B),
 )
 
 private val RedDarkScheme = darkColorScheme(
@@ -250,6 +310,18 @@ private val RedDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF231F1E),
     surfaceContainerHighest = Color(0xFF2A2524),
     surfaceTint = Color(0xFFFFB4A9),
+    primaryFixed = Color(0xFFFFDAD5),
+    primaryFixedDim = Color(0xFFFFB4A9),
+    onPrimaryFixed = Color(0xFF410000),
+    onPrimaryFixedVariant = Color(0xFF930003),
+    secondaryFixed = Color(0xFFEDE0DE),
+    secondaryFixedDim = Color(0xFFD0C4C2),
+    onSecondaryFixed = Color(0xFF201A19),
+    onSecondaryFixedVariant = Color(0xFF4D4544),
+    tertiaryFixed = Color(0xFFFFD8E6),
+    tertiaryFixedDim = Color(0xFFE7BBCB),
+    onTertiaryFixed = Color(0xFF2D131F),
+    onTertiaryFixedVariant = Color(0xFF5E3D4B),
 )
 
 private val RedNeutralLightScheme = lightColorScheme(
@@ -289,6 +361,18 @@ private val RedNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFFAE3E0),
     surfaceContainerHighest = Color(0xFFF6DDD9),
     surfaceTint = Color(0xFFC20007),
+    primaryFixed = Color(0xFFFFDAD5),
+    primaryFixedDim = Color(0xFFFFB4A9),
+    onPrimaryFixed = Color(0xFF410001),
+    onPrimaryFixedVariant = Color(0xFF930004),
+    secondaryFixed = Color(0xFFFFDAD5),
+    secondaryFixedDim = Color(0xFFE7BDB6),
+    onSecondaryFixed = Color(0xFF2C1512),
+    onSecondaryFixedVariant = Color(0xFF5D3F3B),
+    tertiaryFixed = Color(0xFFFFDDB2),
+    tertiaryFixedDim = Color(0xFFEBBF83),
+    onTertiaryFixed = Color(0xFF291800),
+    onTertiaryFixedVariant = Color(0xFF5F4111),
 )
 
 private val RedNeutralDarkScheme = darkColorScheme(
@@ -328,6 +412,18 @@ private val RedNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF291D1B),
     surfaceContainerHighest = Color(0xFF302220),
     surfaceTint = Color(0xFFFFB4A9),
+    primaryFixed = Color(0xFFFFDAD5),
+    primaryFixedDim = Color(0xFFFFB4A9),
+    onPrimaryFixed = Color(0xFF410001),
+    onPrimaryFixedVariant = Color(0xFF930004),
+    secondaryFixed = Color(0xFFFFDAD5),
+    secondaryFixedDim = Color(0xFFE7BDB6),
+    onSecondaryFixed = Color(0xFF2C1512),
+    onSecondaryFixedVariant = Color(0xFF5D3F3B),
+    tertiaryFixed = Color(0xFFFFDDB2),
+    tertiaryFixedDim = Color(0xFFEBBF83),
+    onTertiaryFixed = Color(0xFF291800),
+    onTertiaryFixedVariant = Color(0xFF5F4111),
 )
 
 private val BlueLightScheme = lightColorScheme(
@@ -367,6 +463,18 @@ private val BlueLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE9E7F1),
     surfaceContainerHighest = Color(0xFFE3E1ED),
     surfaceTint = Color(0xFF000ADD),
+    primaryFixed = Color(0xFFE0E0FF),
+    primaryFixedDim = Color(0xFFBEC2FF),
+    onPrimaryFixed = Color(0xFF00026C),
+    onPrimaryFixedVariant = Color(0xFF0F19E1),
+    secondaryFixed = Color(0xFFE2E0F9),
+    secondaryFixedDim = Color(0xFFC5C4DD),
+    onSecondaryFixed = Color(0xFF191A2C),
+    onSecondaryFixedVariant = Color(0xFF454559),
+    tertiaryFixed = Color(0xFFFBD7FF),
+    tertiaryFixedDim = Color(0xFFE0BAE6),
+    onTertiaryFixed = Color(0xFF2A1132),
+    onTertiaryFixedVariant = Color(0xFF593C61),
 )
 
 private val BlueDarkScheme = darkColorScheme(
@@ -406,6 +514,18 @@ private val BlueDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1F1F26),
     surfaceContainerHighest = Color(0xFF25252E),
     surfaceTint = Color(0xFFBEC2FF),
+    primaryFixed = Color(0xFFE0E0FF),
+    primaryFixedDim = Color(0xFFBEC2FF),
+    onPrimaryFixed = Color(0xFF00026C),
+    onPrimaryFixedVariant = Color(0xFF0F19E1),
+    secondaryFixed = Color(0xFFE2E0F9),
+    secondaryFixedDim = Color(0xFFC5C4DD),
+    onSecondaryFixed = Color(0xFF191A2C),
+    onSecondaryFixedVariant = Color(0xFF454559),
+    tertiaryFixed = Color(0xFFFBD7FF),
+    tertiaryFixedDim = Color(0xFFE0BAE6),
+    onTertiaryFixed = Color(0xFF2A1132),
+    onTertiaryFixedVariant = Color(0xFF593C61),
 )
 
 private val BlueNeutralLightScheme = lightColorScheme(
@@ -445,6 +565,18 @@ private val BlueNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFEBE7EA),
     surfaceContainerHighest = Color(0xFFE5E1E5),
     surfaceTint = Color(0xFF313DFF),
+    primaryFixed = Color(0xFFE0E0FF),
+    primaryFixedDim = Color(0xFFBEC2FF),
+    onPrimaryFixed = Color(0xFF00026B),
+    onPrimaryFixedVariant = Color(0xFF000CEA),
+    secondaryFixed = Color(0xFFE5E1E6),
+    secondaryFixedDim = Color(0xFFC9C5CA),
+    onSecondaryFixed = Color(0xFF1C1B1E),
+    onSecondaryFixedVariant = Color(0xFF48464A),
+    tertiaryFixed = Color(0xFFD8E2FF),
+    tertiaryFixedDim = Color(0xFFBCC6E3),
+    onTertiaryFixed = Color(0xFF111B31),
+    onTertiaryFixedVariant = Color(0xFF3D475E),
 )
 
 private val BlueNeutralDarkScheme = darkColorScheme(
@@ -484,6 +616,18 @@ private val BlueNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF201F21),
     surfaceContainerHighest = Color(0xFF262528),
     surfaceTint = Color(0xFFBEC2FF),
+    primaryFixed = Color(0xFFE0E0FF),
+    primaryFixedDim = Color(0xFFBEC2FF),
+    onPrimaryFixed = Color(0xFF00026B),
+    onPrimaryFixedVariant = Color(0xFF000CEA),
+    secondaryFixed = Color(0xFFE5E1E6),
+    secondaryFixedDim = Color(0xFFC9C5CA),
+    onSecondaryFixed = Color(0xFF1C1B1E),
+    onSecondaryFixedVariant = Color(0xFF48464A),
+    tertiaryFixed = Color(0xFFD8E2FF),
+    tertiaryFixedDim = Color(0xFFBCC6E3),
+    onTertiaryFixed = Color(0xFF111B31),
+    onTertiaryFixedVariant = Color(0xFF3D475E),
 )
 
 private val OrangeLightScheme = lightColorScheme(
@@ -523,6 +667,18 @@ private val OrangeLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFF9E4DA),
     surfaceContainerHighest = Color(0xFFF5DED3),
     surfaceTint = Color(0xFF9D4500),
+    primaryFixed = Color(0xFFFFDBCA),
+    primaryFixedDim = Color(0xFFFFB68E),
+    onPrimaryFixed = Color(0xFF331200),
+    onPrimaryFixedVariant = Color(0xFF773300),
+    secondaryFixed = Color(0xFFFFDBCB),
+    secondaryFixedDim = Color(0xFFE6BEAB),
+    onSecondaryFixed = Color(0xFF2C160B),
+    onSecondaryFixedVariant = Color(0xFF5C4032),
+    tertiaryFixed = Color(0xFFF7E29C),
+    tertiaryFixedDim = Color(0xFFDAC683),
+    onTertiaryFixed = Color(0xFF221B00),
+    onTertiaryFixedVariant = Color(0xFF53460F),
 )
 
 private val OrangeDarkScheme = darkColorScheme(
@@ -562,6 +718,18 @@ private val OrangeDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF281D18),
     surfaceContainerHighest = Color(0xFF30231C),
     surfaceTint = Color(0xFFFFB68F),
+    primaryFixed = Color(0xFFFFDBCA),
+    primaryFixedDim = Color(0xFFFFB68E),
+    onPrimaryFixed = Color(0xFF331200),
+    onPrimaryFixedVariant = Color(0xFF773300),
+    secondaryFixed = Color(0xFFFFDBCB),
+    secondaryFixedDim = Color(0xFFE6BEAB),
+    onSecondaryFixed = Color(0xFF2C160B),
+    onSecondaryFixedVariant = Color(0xFF5C4032),
+    tertiaryFixed = Color(0xFFF7E29C),
+    tertiaryFixedDim = Color(0xFFDAC683),
+    onTertiaryFixed = Color(0xFF221B00),
+    onTertiaryFixedVariant = Color(0xFF53460F),
 )
 
 private val OrangeNeutralLightScheme = lightColorScheme(
@@ -601,6 +769,18 @@ private val OrangeNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFF0E6E3),
     surfaceContainerHighest = Color(0xFFEBE0DC),
     surfaceTint = Color(0xFF9C4400),
+    primaryFixed = Color(0xFFFFDBCA),
+    primaryFixedDim = Color(0xFFFFB68F),
+    onPrimaryFixed = Color(0xFF331200),
+    onPrimaryFixedVariant = Color(0xFF773200),
+    secondaryFixed = Color(0xFFEDE0DB),
+    secondaryFixedDim = Color(0xFFD0C4BF),
+    onSecondaryFixed = Color(0xFF201A17),
+    onSecondaryFixedVariant = Color(0xFF4D4541),
+    tertiaryFixed = Color(0xFFFFDDB3),
+    tertiaryFixedDim = Color(0xFFE2C198),
+    onTertiaryFixed = Color(0xFF291800),
+    onTertiaryFixedVariant = Color(0xFF594323),
 )
 
 private val OrangeNeutralDarkScheme = darkColorScheme(
@@ -640,6 +820,18 @@ private val OrangeNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF231F1D),
     surfaceContainerHighest = Color(0xFF2A2522),
     surfaceTint = Color(0xFFFFB68F),
+    primaryFixed = Color(0xFFFFDBCA),
+    primaryFixedDim = Color(0xFFFFB68F),
+    onPrimaryFixed = Color(0xFF331200),
+    onPrimaryFixedVariant = Color(0xFF773200),
+    secondaryFixed = Color(0xFFEDE0DB),
+    secondaryFixedDim = Color(0xFFD0C4BF),
+    onSecondaryFixed = Color(0xFF201A17),
+    onSecondaryFixedVariant = Color(0xFF4D4541),
+    tertiaryFixed = Color(0xFFFFDDB3),
+    tertiaryFixedDim = Color(0xFFE2C198),
+    onTertiaryFixed = Color(0xFF291800),
+    onTertiaryFixedVariant = Color(0xFF594323),
 )
 
 private val YellowLightScheme = lightColorScheme(
@@ -679,6 +871,18 @@ private val YellowLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFEDE8D7),
     surfaceContainerHighest = Color(0xFFE7E3CF),
     surfaceTint = Color(0xFF676100),
+    primaryFixed = Color(0xFFEFE67F),
+    primaryFixedDim = Color(0xFFD2CA66),
+    onPrimaryFixed = Color(0xFF1F1C00),
+    onPrimaryFixedVariant = Color(0xFF4D4800),
+    secondaryFixed = Color(0xFFE9E4BE),
+    secondaryFixedDim = Color(0xFFCCC8A3),
+    onSecondaryFixed = Color(0xFF1E1C05),
+    onSecondaryFixedVariant = Color(0xFF4A482C),
+    tertiaryFixed = Color(0xFFFFDDB2),
+    tertiaryFixedDim = Color(0xFFEBBF83),
+    onTertiaryFixed = Color(0xFF291800),
+    onTertiaryFixedVariant = Color(0xFF5F4111),
 )
 
 private val YellowDarkScheme = darkColorScheme(
@@ -718,6 +922,18 @@ private val YellowDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF212015),
     surfaceContainerHighest = Color(0xFF28261A),
     surfaceTint = Color(0xFFFFFAE1),
+    primaryFixed = Color(0xFFEFE67F),
+    primaryFixedDim = Color(0xFFD2CA66),
+    onPrimaryFixed = Color(0xFF1F1C00),
+    onPrimaryFixedVariant = Color(0xFF4D4800),
+    secondaryFixed = Color(0xFFE9E4BE),
+    secondaryFixedDim = Color(0xFFCCC8A3),
+    onSecondaryFixed = Color(0xFF1E1C05),
+    onSecondaryFixedVariant = Color(0xFF4A482C),
+    tertiaryFixed = Color(0xFFFFDDB2),
+    tertiaryFixedDim = Color(0xFFEBBF83),
+    onTertiaryFixed = Color(0xFF291800),
+    onTertiaryFixedVariant = Color(0xFF5F4111),
 )
 
 private val YellowNeutralLightScheme = lightColorScheme(
@@ -757,6 +973,18 @@ private val YellowNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFF2EDE7),
     surfaceContainerHighest = Color(0xFFECE8E1),
     surfaceTint = Color(0xFF666000),
+    primaryFixed = Color(0xFFEFE67F),
+    primaryFixedDim = Color(0xFFD2CA66),
+    onPrimaryFixed = Color(0xFF1F1C00),
+    onPrimaryFixedVariant = Color(0xFF4D4800),
+    secondaryFixed = Color(0xFFE6E2D9),
+    secondaryFixedDim = Color(0xFFCAC6BE),
+    onSecondaryFixed = Color(0xFF1C1C16),
+    onSecondaryFixedVariant = Color(0xFF484740),
+    tertiaryFixed = Color(0xFFE3E6B9),
+    tertiaryFixedDim = Color(0xFFC7CA9E),
+    onTertiaryFixed = Color(0xFF1B1D03),
+    onTertiaryFixedVariant = Color(0xFF464928),
 )
 
 private val YellowNeutralDarkScheme = darkColorScheme(
@@ -796,6 +1024,18 @@ private val YellowNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF20201C),
     surfaceContainerHighest = Color(0xFF272622),
     surfaceTint = Color(0xFFD6CA00),
+    primaryFixed = Color(0xFFEFE67F),
+    primaryFixedDim = Color(0xFFD2CA66),
+    onPrimaryFixed = Color(0xFF1F1C00),
+    onPrimaryFixedVariant = Color(0xFF4D4800),
+    secondaryFixed = Color(0xFFE6E2D9),
+    secondaryFixedDim = Color(0xFFCAC6BE),
+    onSecondaryFixed = Color(0xFF1C1C16),
+    onSecondaryFixedVariant = Color(0xFF484740),
+    tertiaryFixed = Color(0xFFE3E6B9),
+    tertiaryFixedDim = Color(0xFFC7CA9E),
+    onTertiaryFixed = Color(0xFF1B1D03),
+    onTertiaryFixedVariant = Color(0xFF464928),
 )
 
 private val AquaLightScheme = lightColorScheme(
@@ -835,6 +1075,18 @@ private val AquaLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE3EAE0),
     surfaceContainerHighest = Color(0xFFDDE5D9),
     surfaceTint = Color(0xFF006E31),
+    primaryFixed = Color(0xFF9AF7AA),
+    primaryFixedDim = Color(0xFF7FDA90),
+    onPrimaryFixed = Color(0xFF00210A),
+    onPrimaryFixedVariant = Color(0xFF005323),
+    secondaryFixed = Color(0xFFD3E8D1),
+    secondaryFixedDim = Color(0xFFB7CCB6),
+    onSecondaryFixed = Color(0xFF0E1F11),
+    onSecondaryFixedVariant = Color(0xFF394B3A),
+    tertiaryFixed = Color(0xFFDFE8A9),
+    tertiaryFixedDim = Color(0xFFC3CC8F),
+    onTertiaryFixed = Color(0xFF191E00),
+    onTertiaryFixedVariant = Color(0xFF434A1B),
 )
 
 private val AquaDarkScheme = darkColorScheme(
@@ -874,6 +1126,18 @@ private val AquaDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1B211B),
     surfaceContainerHighest = Color(0xFF202820),
     surfaceTint = Color(0xFFA6FFB4),
+    primaryFixed = Color(0xFF9AF7AA),
+    primaryFixedDim = Color(0xFF7FDA90),
+    onPrimaryFixed = Color(0xFF00210A),
+    onPrimaryFixedVariant = Color(0xFF005323),
+    secondaryFixed = Color(0xFFD3E8D1),
+    secondaryFixedDim = Color(0xFFB7CCB6),
+    onSecondaryFixed = Color(0xFF0E1F11),
+    onSecondaryFixedVariant = Color(0xFF394B3A),
+    tertiaryFixed = Color(0xFFDFE8A9),
+    tertiaryFixedDim = Color(0xFFC3CC8F),
+    onTertiaryFixed = Color(0xFF191E00),
+    onTertiaryFixedVariant = Color(0xFF434A1B),
 )
 
 private val AquaNeutralLightScheme = lightColorScheme(
@@ -913,6 +1177,18 @@ private val AquaNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE9E8E4),
     surfaceContainerHighest = Color(0xFFE3E3DE),
     surfaceTint = Color(0xFF006D31),
+    primaryFixed = Color(0xFF9BF7AB),
+    primaryFixedDim = Color(0xFF7FDA91),
+    onPrimaryFixed = Color(0xFF00210A),
+    onPrimaryFixedVariant = Color(0xFF005323),
+    secondaryFixed = Color(0xFFE1E3DE),
+    secondaryFixedDim = Color(0xFFC5C7C2),
+    onSecondaryFixed = Color(0xFF191C19),
+    onSecondaryFixedVariant = Color(0xFF444844),
+    tertiaryFixed = Color(0xFFCBEAD4),
+    tertiaryFixedDim = Color(0xFFAFCEB9),
+    onTertiaryFixed = Color(0xFF052013),
+    onTertiaryFixedVariant = Color(0xFF314D3D),
 )
 
 private val AquaNeutralDarkScheme = darkColorScheme(
@@ -952,6 +1228,18 @@ private val AquaNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1F201E),
     surfaceContainerHighest = Color(0xFF242624),
     surfaceTint = Color(0xFF00E46D),
+    primaryFixed = Color(0xFF9BF7AB),
+    primaryFixedDim = Color(0xFF7FDA91),
+    onPrimaryFixed = Color(0xFF00210A),
+    onPrimaryFixedVariant = Color(0xFF005323),
+    secondaryFixed = Color(0xFFE1E3DE),
+    secondaryFixedDim = Color(0xFFC5C7C2),
+    onSecondaryFixed = Color(0xFF191C19),
+    onSecondaryFixedVariant = Color(0xFF444844),
+    tertiaryFixed = Color(0xFFCBEAD4),
+    tertiaryFixedDim = Color(0xFFAFCEB9),
+    onTertiaryFixed = Color(0xFF052013),
+    onTertiaryFixedVariant = Color(0xFF314D3D),
 )
 
 private val CyanLightScheme = lightColorScheme(
@@ -991,6 +1279,18 @@ private val CyanLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE2E9EE),
     surfaceContainerHighest = Color(0xFFDBE4E9),
     surfaceTint = Color(0xFF006785),
+    primaryFixed = Color(0xFFBEE9FF),
+    primaryFixedDim = Color(0xFF86D0F2),
+    onPrimaryFixed = Color(0xFF001F2A),
+    onPrimaryFixedVariant = Color(0xFF004D64),
+    secondaryFixed = Color(0xFFCFE6F2),
+    secondaryFixedDim = Color(0xFFB4CAD5),
+    onSecondaryFixed = Color(0xFF081E27),
+    onSecondaryFixedVariant = Color(0xFF354A53),
+    tertiaryFixed = Color(0xFFD9E2FF),
+    tertiaryFixedDim = Color(0xFFB7C6F1),
+    onTertiaryFixed = Color(0xFF081A3D),
+    onTertiaryFixedVariant = Color(0xFF37466A),
 )
 
 private val CyanDarkScheme = darkColorScheme(
@@ -1030,6 +1330,18 @@ private val CyanDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1A2124),
     surfaceContainerHighest = Color(0xFF1F272B),
     surfaceTint = Color(0xFF66D3FF),
+    primaryFixed = Color(0xFFBEE9FF),
+    primaryFixedDim = Color(0xFF86D0F2),
+    onPrimaryFixed = Color(0xFF001F2A),
+    onPrimaryFixedVariant = Color(0xFF004D64),
+    secondaryFixed = Color(0xFFCFE6F2),
+    secondaryFixedDim = Color(0xFFB4CAD5),
+    onSecondaryFixed = Color(0xFF081E27),
+    onSecondaryFixedVariant = Color(0xFF354A53),
+    tertiaryFixed = Color(0xFFD9E2FF),
+    tertiaryFixedDim = Color(0xFFB7C6F1),
+    onTertiaryFixed = Color(0xFF081A3D),
+    onTertiaryFixedVariant = Color(0xFF37466A),
 )
 
 private val CyanNeutralLightScheme = lightColorScheme(
@@ -1069,6 +1381,18 @@ private val CyanNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE8E8E9),
     surfaceContainerHighest = Color(0xFFE2E2E4),
     surfaceTint = Color(0xFF006684),
+    primaryFixed = Color(0xFFBEE9FF),
+    primaryFixedDim = Color(0xFF87D0F2),
+    onPrimaryFixed = Color(0xFF001F2A),
+    onPrimaryFixedVariant = Color(0xFF004D64),
+    secondaryFixed = Color(0xFFE2E2E4),
+    secondaryFixedDim = Color(0xFFC5C6C9),
+    onSecondaryFixed = Color(0xFF191C1E),
+    onSecondaryFixedVariant = Color(0xFF454749),
+    tertiaryFixed = Color(0xFFD1E4FD),
+    tertiaryFixedDim = Color(0xFFB5C8E0),
+    onTertiaryFixed = Color(0xFF091D2F),
+    onTertiaryFixedVariant = Color(0xFF36485C),
 )
 
 private val CyanNeutralDarkScheme = darkColorScheme(
@@ -1108,6 +1432,18 @@ private val CyanNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1E2021),
     surfaceContainerHighest = Color(0xFF242627),
     surfaceTint = Color(0xFF66D3FF),
+    primaryFixed = Color(0xFFBEE9FF),
+    primaryFixedDim = Color(0xFF87D0F2),
+    onPrimaryFixed = Color(0xFF001F2A),
+    onPrimaryFixedVariant = Color(0xFF004D64),
+    secondaryFixed = Color(0xFFE2E2E4),
+    secondaryFixedDim = Color(0xFFC5C6C9),
+    onSecondaryFixed = Color(0xFF191C1E),
+    onSecondaryFixedVariant = Color(0xFF454749),
+    tertiaryFixed = Color(0xFFD1E4FD),
+    tertiaryFixedDim = Color(0xFFB5C8E0),
+    onTertiaryFixed = Color(0xFF091D2F),
+    onTertiaryFixedVariant = Color(0xFF36485C),
 )
 
 private val PurpleLightScheme = lightColorScheme(
@@ -1147,6 +1483,18 @@ private val PurpleLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFEEE5F0),
     surfaceContainerHighest = Color(0xFFE9DFEB),
     surfaceTint = Color(0xFF8600E4),
+    primaryFixed = Color(0xFFF0DBFF),
+    primaryFixedDim = Color(0xFFDDB8FF),
+    onPrimaryFixed = Color(0xFF2C0051),
+    onPrimaryFixedVariant = Color(0xFF6800B3),
+    secondaryFixed = Color(0xFFECDDF6),
+    secondaryFixedDim = Color(0xFFD0C1DA),
+    onSecondaryFixed = Color(0xFF20182A),
+    onSecondaryFixedVariant = Color(0xFF4D4357),
+    tertiaryFixed = Color(0xFFFFD8E8),
+    tertiaryFixedDim = Color(0xFFF1B6D0),
+    onTertiaryFixed = Color(0xFF320E23),
+    onTertiaryFixedVariant = Color(0xFF64394F),
 )
 
 private val PurpleDarkScheme = darkColorScheme(
@@ -1159,7 +1507,7 @@ private val PurpleDarkScheme = darkColorScheme(
     onSecondary = Color(0xFF473C50),
     secondaryContainer = Color(0xFF42374B),
     onSecondaryContainer = Color(0xFFC9BAD2),
-    tertiary = Color(0xFFFFFFC8E0),
+    tertiary = Color(0xFFFFC8E0),
     onTertiary = Color(0xFF6A3D53),
     tertiaryContainer = Color(0xFFF4B8D3),
     onTertiaryContainer = Color(0xFF60344A),
@@ -1186,6 +1534,18 @@ private val PurpleDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF221E25),
     surfaceContainerHighest = Color(0xFF29242C),
     surfaceTint = Color(0xFFDDB7FF),
+    primaryFixed = Color(0xFFF0DBFF),
+    primaryFixedDim = Color(0xFFDDB8FF),
+    onPrimaryFixed = Color(0xFF2C0051),
+    onPrimaryFixedVariant = Color(0xFF6800B3),
+    secondaryFixed = Color(0xFFECDDF6),
+    secondaryFixedDim = Color(0xFFD0C1DA),
+    onSecondaryFixed = Color(0xFF20182A),
+    onSecondaryFixedVariant = Color(0xFF4D4357),
+    tertiaryFixed = Color(0xFFFFD8E8),
+    tertiaryFixedDim = Color(0xFFF1B6D0),
+    onTertiaryFixed = Color(0xFF320E23),
+    onTertiaryFixedVariant = Color(0xFF64394F),
 )
 
 private val PurpleNeutralLightScheme = lightColorScheme(
@@ -1225,6 +1585,18 @@ private val PurpleNeutralLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFECE7E9),
     surfaceContainerHighest = Color(0xFFE7E1E4),
     surfaceTint = Color(0xFF8A00E9),
+    primaryFixed = Color(0xFFF0DBFF),
+    primaryFixedDim = Color(0xFFDDB7FF),
+    onPrimaryFixed = Color(0xFF2C0050),
+    onPrimaryFixedVariant = Color(0xFF6900B3),
+    secondaryFixed = Color(0xFFE7E1E5),
+    secondaryFixedDim = Color(0xFFCBC5C9),
+    onSecondaryFixed = Color(0xFF1D1B1E),
+    onSecondaryFixedVariant = Color(0xFF494649),
+    tertiaryFixed = Color(0xFFE7DEFF),
+    tertiaryFixedDim = Color(0xFFCAC2E3),
+    onTertiaryFixed = Color(0xFF1D1830),
+    onTertiaryFixedVariant = Color(0xFF49435E),
 )
 
 private val PurpleNeutralDarkScheme = darkColorScheme(
@@ -1264,6 +1636,18 @@ private val PurpleNeutralDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF211F21),
     surfaceContainerHighest = Color(0xFF272528),
     surfaceTint = Color(0xFFDDB7FF),
+    primaryFixed = Color(0xFFF0DBFF),
+    primaryFixedDim = Color(0xFFDDB7FF),
+    onPrimaryFixed = Color(0xFF2C0050),
+    onPrimaryFixedVariant = Color(0xFF6900B3),
+    secondaryFixed = Color(0xFFE7E1E5),
+    secondaryFixedDim = Color(0xFFCBC5C9),
+    onSecondaryFixed = Color(0xFF1D1B1E),
+    onSecondaryFixedVariant = Color(0xFF494649),
+    tertiaryFixed = Color(0xFFE7DEFF),
+    tertiaryFixedDim = Color(0xFFCAC2E3),
+    onTertiaryFixed = Color(0xFF1D1830),
+    onTertiaryFixedVariant = Color(0xFF49435E),
 )
 
 private val GreenLightScheme = lightColorScheme(
@@ -1303,6 +1687,18 @@ private val GreenLightScheme = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE4EADF),
     surfaceContainerHighest = Color(0xFFDDE5D9),
     surfaceTint = Color(0xFF006E2D),
+    primaryFixed = Color(0xFF9AF7A5),
+    primaryFixedDim = Color(0xFF7EDA8C),
+    onPrimaryFixed = Color(0xFF002109),
+    onPrimaryFixedVariant = Color(0xFF005320),
+    secondaryFixed = Color(0xFFD4E8D0),
+    secondaryFixedDim = Color(0xFFB8CCB5),
+    onSecondaryFixed = Color(0xFF0F1F10),
+    onSecondaryFixedVariant = Color(0xFF3A4B39),
+    tertiaryFixed = Color(0xFFE0E8A8),
+    tertiaryFixedDim = Color(0xFFC4CC8E),
+    onTertiaryFixed = Color(0xFF191E00),
+    onTertiaryFixedVariant = Color(0xFF444A1A),
 )
 
 private val GreenDarkScheme = darkColorScheme(
@@ -1342,6 +1738,18 @@ private val GreenDarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1B211B),
     surfaceContainerHighest = Color(0xFF202820),
     surfaceTint = Color(0xFFA8FFB0),
+    primaryFixed = Color(0xFF9AF7A5),
+    primaryFixedDim = Color(0xFF7EDA8C),
+    onPrimaryFixed = Color(0xFF002109),
+    onPrimaryFixedVariant = Color(0xFF005320),
+    secondaryFixed = Color(0xFFD4E8D0),
+    secondaryFixedDim = Color(0xFFB8CCB5),
+    onSecondaryFixed = Color(0xFF0F1F10),
+    onSecondaryFixedVariant = Color(0xFF3A4B39),
+    tertiaryFixed = Color(0xFFE0E8A8),
+    tertiaryFixedDim = Color(0xFFC4CC8E),
+    onTertiaryFixed = Color(0xFF191E00),
+    onTertiaryFixedVariant = Color(0xFF444A1A),
 )
 
 /** The Minus scheme for [id] ("pink", "blue_neutral", …), or null. */

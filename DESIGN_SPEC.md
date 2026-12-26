@@ -283,7 +283,7 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 | `LsexIconButton` | 官方 expressive icon button，shapes 走 `IconButtonDefaults.shapes()` |
 | `LsexSegmentedItem` | **本应用列表行**，包 `SegmentedListItem`，按 index/count 给组位置形状，按 leading 有无切 content padding |
 | `LsexListTile` | 文本 slot 便捷封装（headline + supporting） |
-| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` / `LsexMenuDivider` | 菜单。气泡 36dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 32dp（同心），项间缝 12dp；`LsexMenuPopup` 支持 `anchorOffset`，气泡从按下位置展开 |
+| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` / `LsexMenuDivider` | 菜单。气泡 36dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 32dp（同心），项间缝 12dp；`LsexMenuPopup` 由 `LsexMenuPositionProvider` 定位：挂在触发控件下方 8dp、末端对齐、不出窗口 |
 | `LsexExpandableSection` | 可展开分组，自带高度动画 |
 | `LsexPinnedTopBar` / `LsexPageHeader` / `LsexPageTitle` | 根页顶栏 / 页头 / 页标题 |
 | `LsexSubPageScaffold` / `LsexTopBarBackButton` | 整屏子页骨架：官方 `LargeFlexibleTopAppBar` 大号可折叠标题（展开 `displaySmall`）+ 圆形底板返回按钮（`surfaceContainerHighest` / `onSurfaceVariant`） |
@@ -317,8 +317,9 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 3. 菜单宽度由 `LsexMenuPopup` 统一约束 140–280dp，调用点不重复 `widthIn`。
 4. 选择器行（`MinusPickerRow`）行尾显示当前值：`labelLarge` + `tertiary` + 单行省略；点击弹出气泡菜单，当前项带勾选。
 5. 多段菜单用 `LsexMenuDivider` 分段，不拆成多个气泡组。
-6. **菜单从手指按下位置展开**（同 ETA 的 `EtaOffsetAnchoredMenu`）：锚点 `Box` 加 `Modifier.trackPressPosition { anchorOffset = it.round() }`，把 `anchorOffset` 传给 `LsexMenuPopup`；气泡由库的位置提供者处理翻转与边缘夹取。新增菜单一律沿用这套写法。
+6. **菜单挂在触发控件下方，与控件末端对齐**：`LsexMenuPopup` 必须写在包住触发控件的那层 `Box` 里（锚点 = 该 `Box` 的边界，气泡由 `LsexMenuPositionProvider` 定位）：气泡顶边距控件底边 `LsexMenuAnchorGap` = 8dp，气泡**末端边**（LTR 为右边）与控件末端边对齐，四周再留 `LsexMenuWindowMargin` = 8dp 不出窗口；下方放不下时翻到上方，缩放动画从朝向控件的角展开。禁止把气泡锚在手指按下点（那样气泡会压住按钮，宽气泡还会从屏幕右缘探出去），也禁止各调用点自己写 `PopupPositionProvider`。
 7. **长菜单必须能滚**：选项多的菜单（如语言选择器）用 `LsexMenuGroup(scrollable = true)` + `LsexMenuPopup(maxHeight = …)`；滚动挂在内层 Column，36dp 气泡背景保持完整不跟着滚。`maxHeight` 取窗口高度的一半左右（夹在 240–480dp）。
+8. **菜单必须压暗背景，幅度与弹窗一致（0.6）**：气泡是独立 Popup 窗口，自身没有 scrim，scrim 也不能画在锚点旁边（会被裁剪到所在的行/顶栏）。遮罩由 app 根部的 `LsexMenuScrimLayer(menuScrim)` 统一绘制（`LsexMenuScrimState` + `LocalLsexMenuScrim` 由 `AppScaffold` 提供），必须留在根容器最后一个子节点，才能盖住所有页面/底栏又位于气泡窗口之下；`LsexMenuPopup` 只负责在展开时登记、收起时释放。alpha 用 float 进度（`animateFloatAsState`）+ `scrim` 色，禁止 `animateColorAsState`（§3.3）。新宿主（不含 `AppScaffold` 的）必须自己提供 `LocalLsexMenuScrim` 并挂 `LsexMenuScrimLayer`，否则菜单没有遮罩。
 
 ### 5.6 对话框、底部面板与导航
 
@@ -382,6 +383,11 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 
 - 页面级水平 padding：16dp（卡片距屏边 16dp 一类，以各页实测为准，改动时用 UI Automator 核）。
 - 行内边距：有前导 chip 的行走同心 inset，无前导走 16dp。
+- **行尾光学对齐（16dp 线是墨迹边，不是盒子边）**：行尾值是文字、行尾箭头是图标，两者的"边"必须落在同一条 16dp 线上。
+  - 文字：字墨即边，`LsexRowEndInset` = 16dp，直接对。
+  - 图标：Material Symbols 字形不铺满 24dp 盒子——`chevron_right` 墨迹止于盒子 616/960 处（右留 8.6dp），`expand_more` / `expand_less` 止于 720/960（右留 6dp）。按盒子排会多缩 8.6dp：1080px 屏实测值文字右边缘 994px、箭头墨迹 972px，差 22px。
+  - 因此行尾图标一律走 `LsexTrailingIcon(icon, tint, bearing)`，按字形右留白把盒子右移，让墨迹落到 16dp 线（与 `PillChevron` 的胶囊边、值文字、前导 chip 同一列）。位移量 < 16dp 行尾内边距，不裁切、不改触摸靶。
+  - 新增行尾图标时：先确认字形在 960 视口中的最大 x，`bearing = 24 × (1 − maxX/960)`，登记为常量再引用，别手敲 `offset`。
 - 卡片/面板内 padding 常见 16dp（水平）/ 12dp（垂直），是同心公式的常见 inset 来源。
 - 列表 `LazyColumn` 用 `Arrangement.spacedBy(0.dp)`，间距由 item 自带 bottom padding；组间距 22dp、组内 2dp。
 - 宽屏判定单源：`App.kt` 根布局 `BoxWithConstraints` 的 `maxWidth >= 840.dp`（`wide`）；页面不得自设断点。

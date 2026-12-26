@@ -293,6 +293,7 @@ internal class UiStrings(private val values: Map<String, String>) {
     val receivingLabel: String get() = v("receivingLabel", "Receiving")
 
     // ── Input from web: phone text → the PC's input-from-web (direct HTTP) ──
+    val inputTab: String get() = v("inputTab", "Type")
     val inputFromWeb: String get() = v("inputFromWeb", "Type to computer")
     val inputPlaceholder: String get() = v("inputPlaceholder", "Type or dictate here…")
     val inputSend: String get() = v("inputSend", "Type it")
@@ -358,6 +359,26 @@ internal class UiStrings(private val values: Map<String, String>) {
         "inputSettingsRemoteNote",
         "These settings live on the computer; the web page and this screen share them.",
     )
+    val scannerInvalidCode: String get() = v(
+        "scannerInvalidCode",
+        "That code isn't a Wi-Fi or link code",
+    )
+    val noIp: String get() = v("noIp", "No IP")
+    val portChip: String get() = v("portChip", "Port %s")
+    val protocolChip: String get() = v("protocolChip", "Protocol %s")
+    val deviceFallback: String get() = v("deviceFallback", "Device")
+    val themeSystem: String get() = v("themeSystem", "System")
+    val themeLight: String get() = v("themeLight", "Light")
+    val themeDark: String get() = v("themeDark", "Dark")
+    val languageSystem: String get() = v("languageSystem", "System")
+    val deviceTypeAuto: String get() = v("deviceTypeAuto", "Automatic")
+    val deviceTypeMobile: String get() = v("deviceTypeMobile", "Mobile")
+    val deviceTypeWeb: String get() = v("deviceTypeWeb", "Web")
+    val deviceTypeHeadless: String get() = v("deviceTypeHeadless", "Headless")
+    val orderSmallest: String get() = v("orderSmallest", "Smallest files first")
+    val orderArrival: String get() = v("orderArrival", "Arrival order")
+    val orderLargest: String get() = v("orderLargest", "Largest files first")
+    val orderName: String get() = v("orderName", "By name")
 }
 
 internal val EnStrings = UiStrings(emptyMap())
@@ -635,6 +656,7 @@ internal val EsStrings = UiStrings(mapOf(
     "thisDevice" to "Este dispositivo",
 
     "receivingLabel" to "Recibiendo",
+    "inputTab" to "Escribir",
     "inputFromWeb" to "Escribir al ordenador",
     "inputPlaceholder" to "Escribe o dicta aquí…",
     "inputSend" to "Escribir",
@@ -671,6 +693,23 @@ internal val EsStrings = UiStrings(mapOf(
     "inputAutoEnter" to "Pulsar Intro después",
     "inputVoiceSend" to "Enviar al decir «enviar»",
     "inputSettingsRemoteNote" to "Estos ajustes viven en el ordenador; la página web y esta pantalla los comparten.",
+    "scannerInvalidCode" to "Ese código no es un código QR de Wi-Fi ni de enlace",
+    "noIp" to "Sin IP",
+    "portChip" to "Puerto %s",
+    "protocolChip" to "Protocolo %s",
+    "deviceFallback" to "Dispositivo",
+    "themeSystem" to "Sistema",
+    "themeLight" to "Claro",
+    "themeDark" to "Oscuro",
+    "languageSystem" to "Sistema",
+    "deviceTypeAuto" to "Automático",
+    "deviceTypeMobile" to "Móvil",
+    "deviceTypeWeb" to "Web",
+    "deviceTypeHeadless" to "Sin interfaz",
+    "orderSmallest" to "Archivos más pequeños primero",
+    "orderArrival" to "Orden de llegada",
+    "orderLargest" to "Archivos más grandes primero",
+    "orderName" to "Por nombre",
 ))
 
 private val UiStringsByCode: Map<String, UiStrings> = mapOf(
@@ -860,6 +899,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "serviceRunning" to "LSEx 正在运行", "serviceReady" to "已就绪，可在此网络收发文件",
         "stop" to "停止", "thisDevice" to "本设备",
         "receivingLabel" to "正在接收",
+        "inputTab" to "输入",
         "inputFromWeb" to "输入到电脑",
         "inputPlaceholder" to "在此输入或语音听写…",
         "inputSend" to "输入到电脑",
@@ -901,6 +941,23 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "sentFilesSummary" to "已发送 · %s 个文件 · %s",
         "sentProgress" to "已发送 %s/%s", "sentProgressFailed" to "已发送 %s/%s · %s 失败",
         "transferComplete" to "传输完成", "waiting" to "等待中", "waitingToSend" to "%s 个等待发送",
+        "scannerInvalidCode" to "这不是 Wi-Fi 或链接二维码",
+        "noIp" to "无 IP",
+        "portChip" to "端口 %s",
+        "protocolChip" to "协议 %s",
+        "deviceFallback" to "设备",
+        "themeSystem" to "跟随系统",
+        "themeLight" to "浅色",
+        "themeDark" to "深色",
+        "languageSystem" to "跟随系统",
+        "deviceTypeAuto" to "自动",
+        "deviceTypeMobile" to "手机",
+        "deviceTypeWeb" to "网页",
+        "deviceTypeHeadless" to "无界面",
+        "orderSmallest" to "最小文件优先",
+        "orderArrival" to "按到达顺序",
+        "orderLargest" to "最大文件优先",
+        "orderName" to "按名称",
     )),
     "zh-HK" to UiStrings(mapOf(
         "accept" to "接受", "active" to "進行中", "add" to "新增",
@@ -1000,6 +1057,23 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "sentFilesSummary" to "已傳送 · %s 個檔案 · %s",
         "sentProgress" to "已傳送 %s/%s", "sentProgressFailed" to "已傳送 %s/%s · %s 失敗",
         "transferComplete" to "傳輸完成", "waiting" to "等待中", "waitingToSend" to "%s 個等待傳送",
+        "scannerInvalidCode" to "這不是 Wi-Fi 或連結二維碼",
+        "noIp" to "無 IP",
+        "portChip" to "連接埠 %s",
+        "protocolChip" to "協定 %s",
+        "deviceFallback" to "裝置",
+        "themeSystem" to "跟隨系統",
+        "themeLight" to "淺色",
+        "themeDark" to "深色",
+        "languageSystem" to "跟隨系統",
+        "deviceTypeAuto" to "自動",
+        "deviceTypeMobile" to "手機",
+        "deviceTypeWeb" to "網頁",
+        "deviceTypeHeadless" to "無介面",
+        "orderSmallest" to "最小檔案優先",
+        "orderArrival" to "按到達順序",
+        "orderLargest" to "最大檔案優先",
+        "orderName" to "按名稱",
     )),
     "zh-TW" to UiStrings(mapOf(
         "accept" to "接受", "active" to "進行中", "add" to "新增",
@@ -1094,6 +1168,7 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "verifyChecksumsNote" to "拒絕 SHA-256 不匹配的檔案", "wallpaperColorsNote" to "品牌主題的壁紙取色", "wantsToDownloadFiles" to "%s · %s 想要下載你通過連結共享的檔案。",
         "wantsToSend" to "%s 想要傳送", "wifiDirect" to "Wi-Fi 直連", "wifiDirectGroupOn" to "Wi-Fi 直連群組已開啟",
         "wifiDirectSettings" to "Wi-Fi 直連設定", "writeMessage" to "輸入消息", "yourDevice" to "你的裝置",
+        "inputTab" to "輸入",
         "inputFromWeb" to "輸入到電腦",
         "inputPlaceholder" to "在此輸入或語音聽寫…",
         "inputSend" to "輸入到電腦",
@@ -1135,6 +1210,23 @@ private val UiStringsByCode: Map<String, UiStrings> = mapOf(
         "sentFilesSummary" to "已傳送 · %s 個檔案 · %s",
         "sentProgress" to "已傳送 %s/%s", "sentProgressFailed" to "已傳送 %s/%s · %s 失敗",
         "transferComplete" to "傳輸完成", "waiting" to "等待中", "waitingToSend" to "%s 個等待傳送",
+        "scannerInvalidCode" to "這不是 Wi-Fi 或連結二維碼",
+        "noIp" to "無 IP",
+        "portChip" to "連接埠 %s",
+        "protocolChip" to "協定 %s",
+        "deviceFallback" to "裝置",
+        "themeSystem" to "跟隨系統",
+        "themeLight" to "淺色",
+        "themeDark" to "深色",
+        "languageSystem" to "跟隨系統",
+        "deviceTypeAuto" to "自動",
+        "deviceTypeMobile" to "手機",
+        "deviceTypeWeb" to "網頁",
+        "deviceTypeHeadless" to "無介面",
+        "orderSmallest" to "最小檔案優先",
+        "orderArrival" to "按到達順序",
+        "orderLargest" to "最大檔案優先",
+        "orderName" to "按名稱",
     )),
 )
 

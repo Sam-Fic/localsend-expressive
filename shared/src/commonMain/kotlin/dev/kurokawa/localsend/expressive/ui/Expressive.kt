@@ -21,19 +21,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -41,19 +42,24 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -95,20 +101,18 @@ import dev.kurokawa.localsend.expressive.theme.lsexInnerCorner
  *  3. Expand / collapse — `AnimatedVisibility` driven by the app's
  *     bounce spec, so an accordion section actually animates.
  *
- * API surface was verified against the sources jar of
- * `org.jetbrains.compose.material3:material3:1.11.0-alpha07`
- * (unpacked at `~/.gradle/sources/cmp-m3-1.11.0-alpha07/`). Notes that
- * differ from the androidx build:
+ * API surface is verified against the resolved Compose Multiplatform
+ * `org.jetbrains.compose.material3:material3` version in
+ * `gradle/libs.versions.toml` (currently `1.13.0-alpha02`). CMP and
+ * androidx material3 can differ — re-check the sources jar after every
+ * bump instead of assuming an androidx API detail:
  *
  *  - `DropdownMenuGroup` / `DropdownMenuPopup` / `DropdownMenuItem(shape = …)`
  *    are still `@ExperimentalMaterial3ExpressiveApi` here.
- *  - There is NO `SelectableDropdownMenuItem`; the selectable variant is
- *    `DropdownMenuItem(checked = …)` and it is `DeprecationLevel.HIDDEN`
- *    ("maintained for binary compatibility"), so the checked state is
- *    rendered by the caller through the leading/trailing icon slots.
- *  - There is NO `MenuAnchorPosition` and NO
- *    `MenuDefaults.rememberDropdownMenuPopupPositionProvider`; the popup
- *    anchors below the anchor box.
+ *  - Selectable menu items use `SelectableDropdownMenuItem`; the
+ *    selected container/content come from its defaults and the check
+ *    glyph is rendered by the caller through the leading/trailing slots.
+ *  - Menu popups in this layer anchor below the anchor box.
  */
 
 /**
@@ -220,14 +224,12 @@ private val LsexMenuContainerCorner = LsexCornerCard
  * this inset. That is the concentric rule:
  * inner radius + gap = outer radius. 36dp − 4dp = 32dp.
  *
- * The vertical gap is the group's own 2dp (`DropdownMenuGroupVerticalPadding`)
- * — so an item's top/bottom corners would need 36 − 2 = 34dp to be
- * concentric vertically, which is a different number than the horizontal
- * one. A shape has ONE radius, so the horizontal rule wins (the item's
- * side corners are the ones that visibly meet the bubble's edge).
- * Action menus add 2dp of vertical compensation
- * ([ActionMenuVerticalCompensation]), which lands their vertical gap on
- * 4dp and makes them concentric on BOTH axes.
+ * The library's vertical gap is 2dp (`DropdownMenuGroupVerticalPadding`),
+ * which would need a 34dp item corner to be concentric vertically — a
+ * different number than the horizontal one. A shape has ONE radius, so
+ * the horizontal rule wins (32dp) and the group adds 2dp of vertical
+ * compensation ([LsexMenuVerticalCompensation]) instead, landing the
+ * vertical gap on 4dp so items are concentric on BOTH axes.
  */
 private val LsexMenuItemInset = 4.dp
 
@@ -249,31 +251,27 @@ private val LsexMenuItemOuterCorner = lsexInnerCorner(LsexMenuContainerCorner, L
 private val LsexMenuItemInnerCorner = 12.dp
 
 /**
- * Extra vertical breathing room for action menus.
+ * Extra vertical breathing room on top of the group's official 2dp.
  *
- * The official group padding is 2dp top and bottom. A menu of pure
- * actions (delete, rename, share) reads as glued to the bubble edge at
- * that size, so action menus get 4dp instead. Selectable menus keep the
- * official 2dp — widening it there would make the pill around the
- * checked item look lost.
- *
- * Side effect worth knowing: 4dp is exactly the item's horizontal inset
- * ([LsexMenuItemInset]), so an action menu's items are concentric with
- * the bubble on BOTH axes; a selectable menu's items are concentric
- * horizontally only (its vertical gap stays 2dp).
+ * The library's `DropdownMenuGroupVerticalPadding` is 2dp top and
+ * bottom. With the bubble at 36dp and the item's outer corner at 32dp
+ * (bubble minus [LsexMenuItemInset]), a 2dp gap leaves the two arcs 2dp
+ * off-centre vertically: the pill hugs the bubble's top/bottom edge
+ * while its sides sit 4dp in. Adding 2dp lands the vertical gap on 4dp,
+ * matching the horizontal inset, so items are concentric with the
+ * bubble on BOTH axes — for selectable menus too, not just action ones.
  */
-private val ActionMenuVerticalCompensation = 2.dp
+private val LsexMenuVerticalCompensation = 2.dp
 
-/** The group's content padding: official horizontally, +2dp vertically for action menus. */
+/** The group's content padding: official horizontally, +2dp vertically so the inset is 4dp on both axes. */
 @Composable
-private fun lsexMenuGroupPadding(selectable: Boolean): PaddingValues {
+private fun lsexMenuGroupPadding(): PaddingValues {
     val base = MenuDefaults.DropdownMenuGroupContentPadding
-    if (selectable) return base
     return PaddingValues(
         start = base.calculateLeftPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
-        top = base.calculateTopPadding() + ActionMenuVerticalCompensation,
+        top = base.calculateTopPadding() + LsexMenuVerticalCompensation,
         end = base.calculateRightPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
-        bottom = base.calculateBottomPadding() + ActionMenuVerticalCompensation,
+        bottom = base.calculateBottomPadding() + LsexMenuVerticalCompensation,
     )
 }
 
@@ -295,7 +293,6 @@ private fun lsexMenuGroupPadding(selectable: Boolean): PaddingValues {
 @Composable
 fun LsexMenuGroup(
     modifier: Modifier = Modifier,
-    selectable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     DropdownMenuGroup(
@@ -309,7 +306,7 @@ fun LsexMenuGroup(
         ),
         modifier = modifier,
         containerColor = MenuDefaults.groupStandardContainerColor,
-        contentPadding = lsexMenuGroupPadding(selectable = selectable),
+        contentPadding = lsexMenuGroupPadding(),
         content = content,
     )
 }
@@ -533,6 +530,8 @@ fun LsexOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** Default is the full-size button padding; compact header actions pass a smaller token. */
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
     OutlinedButton(
@@ -540,7 +539,7 @@ fun LsexOutlinedButton(
         shapes = ButtonDefaults.shapes(),
         modifier = modifier,
         enabled = enabled,
-        contentPadding = ButtonDefaults.ContentPadding,
+        contentPadding = contentPadding,
         content = content,
     )
 }
@@ -585,7 +584,8 @@ fun LsexIconButton(
  *
  * [scrolled] is passed in — the caller reads it off its own
  * `LazyListState` — so this band stays stateless and the same component
- * serves the Settings stack and the two main pages.
+ * serves the root pages (the main tabs and Settings root). Subpages use
+ * [LsexSubPageScaffold]'s large collapsing bar instead.
  *
  * The band also OWNS the status bar strip. The app runs edge-to-edge, so
  * whatever sits above the title is painted by the page — and while the
@@ -650,7 +650,7 @@ fun LsexPinnedTopBar(
 }
 
 /**
- * The app's ONE page header.
+ * The ROOT page header: a pinned band with the wordmark or the page title.
  *
  * Every page used to compose its own title row: Home and Share drew the
  * wordmark straight into [LsexPinnedTopBar], Settings drew a
@@ -660,14 +660,15 @@ fun LsexPinnedTopBar(
  * the same way, so the title jumped a few pixels whenever a transition
  * landed.
  *
- * This is the single shape they all use now:
+ * Root pages (Home, Send, Settings, Input) all use this single shape now:
  *
- *  - the back button is an [LsexIconButton] in the SAME slot on every page,
- *    so the arrow never moves between levels;
  *  - the title takes `weight(1f)`, so trailing [actions] sit at the end
  *    without any page computing its own spacer;
  *  - the band is [LsexPinnedTopBar], which owns the status bar strip, the
  *    scrolled tint and the hairline.
+ *
+ * Subpages with a back button use [LsexSubPageScaffold] instead: the same
+ * large, collapsing MD3 top bar ETA's `EtaScaffoldPage` uses.
  *
  * [title] is a slot rather than a string because the two main pages show the
  * wordmark, not text; both are rendered at the same style by
@@ -678,7 +679,6 @@ fun LsexPageHeader(
     scrolled: Boolean,
     containerColor: Color,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     title: @Composable () -> Unit,
 ) {
@@ -687,21 +687,8 @@ fun LsexPageHeader(
         containerColor = containerColor,
         modifier = modifier,
     ) {
-        if (onBack != null) {
-            LsexIconButton(onClick = onBack) {
-                Icon(
-                    MaterialSymbols.Outlined.Arrow_back,
-                    contentDescription = LocalStrings.current.back,
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-        }
-        // `heightIn(48.dp)` pins the band's height to the back arrow's touch
-        // target, so a subpage title and a root title sit on bars of exactly
-        // the same height. Without it the band measures the text line on root
-        // pages but the arrow on subpages, and every open/close shifts the
-        // title ~4dp. 48dp, not 40dp: `IconButton` applies
-        // `minimumInteractiveComponentSize`, so that is the arrow's real box.
+        // `heightIn(48.dp)` pins the band's height to the icon-button touch
+        // target so every root page sits on a bar of exactly the same height.
         Box(
             Modifier.weight(1f).heightIn(min = 48.dp),
             contentAlignment = Alignment.CenterStart,
@@ -713,10 +700,118 @@ fun LsexPageHeader(
 }
 
 /**
+ * The round back button for the subpage top bar.
+ *
+ * Ported from ETA's `EtaTopBarBackButton`: an [IconButton] whose container
+ * is `surfaceContainerHighest` and whose glyph is `onSurfaceVariant`, so
+ * the arrow sits on a circular plate instead of floating on the page.
+ *
+ * Geometry: [IconButton] draws a 40dp container inside its 48dp touch target
+ * (4dp invisible on each side), and the M3 top-bar layout already pads the
+ * navigation slot 4dp from the edge. The 8dp outer padding here puts the
+ * visible circle's leading edge at 4 + 8 + 4 = 16dp — the same 16dp gutter
+ * the expanded large title and every page row use.
+ */
+@Composable
+fun LsexTopBarBackButton(
+    onClick: () -> Unit,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+) {
+    LsexIconButton(
+        onClick = onClick,
+        modifier = modifier.padding(horizontal = 8.dp),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        Icon(
+            MaterialSymbols.Outlined.Arrow_back,
+            contentDescription = contentDescription,
+        )
+    }
+}
+
+/**
+ * The full-screen subpage skeleton: an official MD3 Expressive
+ * [LargeFlexibleTopAppBar] — the same bar ETA's `EtaScaffoldPage` uses.
+ *
+ *  - The title starts in the library's expanded `displaySmall` (36sp) style
+ *    and collapses into the small single-line bar as the page scrolls,
+ *    driven by [TopAppBarDefaults.exitUntilCollapsedScrollBehavior].
+ *  - The navigation slot is [LsexTopBarBackButton], a round-plate arrow
+ *    placed on the row ABOVE the large title (expanded) and inline with it
+ *    once collapsed.
+ *  - Both container colours are the page's own [containerColor], mirroring
+ *    ETA where page and bar share one surface. Keeping the two colours equal
+ *    also keeps the bar off the `animateColorAsState` path that freezes on
+ *    compose 1.13.0-alpha01 (DESIGN_SPEC §3.3).
+ *  - `contentWindowInsets` is zero: the app bar owns the status bar / cutout
+ *    inset itself, while the page keeps its own bottom clearance (floating
+ *    nav bar / gesture bar), exactly as before.
+ *
+ * API verified against `org.jetbrains.compose.material3:material3:1.13.0-alpha02`
+ * (desktop jar): `LargeFlexibleTopAppBar` uses
+ * `AppBarLargeFlexibleTokens.TitleFont = DisplaySmall`, expanded height
+ * `120.dp` without subtitle, and collapses to `64.dp`.
+ *
+ * [content] receives the scaffold's inner padding. Apply its top to the
+ * scrollable content (a LazyColumn `contentPadding` top or a leading spacer)
+ * so the content scrolls UNDER the bar and the bar collapses with it.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LsexSubPageScaffold(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val scrollBehavior =
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val strings = LocalStrings.current
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = containerColor,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    LsexTopBarBackButton(
+                        onClick = onBack,
+                        contentDescription = strings.back,
+                    )
+                },
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = containerColor,
+                    scrolledContainerColor = containerColor,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        content(innerPadding)
+    }
+}
+
+/**
  * The text title inside [LsexPageHeader].
  *
- * One style for every level of the app: a subpage is not "smaller" than the
- * root, it only carries a back arrow. Pages that show the wordmark pass
+ * Root pages share one style; subpages get the large collapsing title from
+ * [LsexSubPageScaffold] instead. Pages that show the wordmark pass
  * [LsexWordmark] to the same slot instead.
  */
 @Composable
@@ -725,7 +820,7 @@ fun LsexPageTitle(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = MaterialTheme.typography.headlineSmall,
         maxLines = 1,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
 }

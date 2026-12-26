@@ -40,6 +40,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +55,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -123,7 +124,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -266,7 +266,9 @@ import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -322,7 +324,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -332,7 +333,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.unit.IntOffset
 
-internal enum class MainTab { Home, Share, Settings }
+internal enum class MainTab { Home, Share, Input, Settings }
 
 // ── UI strings (language setting: system / English / Español) ──────────────
 
@@ -561,6 +562,7 @@ internal fun AppScaffold(
             when (next) {
                 MainTab.Home -> homeListState.animateScrollToItem(0)
                 MainTab.Share -> shareListState.animateScrollToItem(0)
+                MainTab.Input -> Unit
                 MainTab.Settings -> settingsListState.animateScrollToItem(0)
             }
         }
@@ -669,11 +671,14 @@ internal fun AppScaffold(
                         }
                         openRoute(AppRoute.LinkShare)
                     },
-                    onInputFromWeb = { openRoute(AppRoute.Input) },
                     onOpenPicker = { initial ->
                         pickerTab = initial
                         openRoute(AppRoute.Picker)
                     },
+                )
+                MainTab.Input -> InputPage(
+                    controller = controller,
+                    reserveBottomBar = !wide,
                 )
                 MainTab.Settings -> SettingsScreen(
                     controller = controller,
@@ -813,7 +818,9 @@ internal fun AppScaffold(
                         // colour, indicator, item colours and insets.
                         LsexNavBar(
                             tab = tab,
+                            homeLabel = strings.home,
                             sendLabel = strings.send,
+                            inputLabel = strings.inputTab,
                             settingsLabel = strings.settings,
                             onSelect = { selectTab(it) },
                         )
@@ -853,12 +860,6 @@ internal fun AppScaffold(
                     pickerTab = null
                     rootStack.removeLastOrNull()
                 },
-            )
-        }
-        entry<AppRoute.Input> {
-            InputPage(
-                controller = controller,
-                onBack = { rootStack.removeLastOrNull() },
             )
         }
     }
@@ -1017,7 +1018,9 @@ private fun List<StagedItem>.togglingFolder(folder: BrowserItem): List<StagedIte
 @Composable
 private fun LsexNavBar(
     tab: MainTab,
+    homeLabel: String,
     sendLabel: String,
+    inputLabel: String,
     settingsLabel: String,
     onSelect: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
@@ -1036,7 +1039,7 @@ private fun LsexNavBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("Home") },
+            label = { Text(homeLabel) },
         )
         ShortNavigationBarItem(
             selected = tab == MainTab.Share,
@@ -1052,6 +1055,21 @@ private fun LsexNavBar(
                 )
             },
             label = { Text(sendLabel) },
+        )
+        ShortNavigationBarItem(
+            selected = tab == MainTab.Input,
+            onClick = { onSelect(MainTab.Input) },
+            icon = {
+                Icon(
+                    if (tab == MainTab.Input) {
+                        MaterialSymbols.OutlinedFilled.Keyboard
+                    } else {
+                        MaterialSymbols.Outlined.Keyboard
+                    },
+                    contentDescription = null,
+                )
+            },
+            label = { Text(inputLabel) },
         )
         ShortNavigationBarItem(
             selected = tab == MainTab.Settings,
@@ -1100,6 +1118,11 @@ private fun LsexSideNavBar(
                 MainTab.Share,
                 MaterialSymbols.Outlined.Compare_arrows,
                 MaterialSymbols.OutlinedFilled.Compare_arrows,
+            ),
+            Triple(
+                MainTab.Input,
+                MaterialSymbols.Outlined.Keyboard,
+                MaterialSymbols.OutlinedFilled.Keyboard,
             ),
             Triple(
                 MainTab.Settings,
@@ -1230,7 +1253,7 @@ internal fun HomeScreen(
     val history by controller.history.collectAsState()
     val devices by controller.devices.collectAsState()
     val outbox by controller.outbox.collectAsState()
-    var historyExpanded by rememberSaveable { mutableStateOf(true) }
+    val historyExpanded = settings.historyExpanded
     var confirmClearHistory by remember { mutableStateOf(false) }
     var connSettingsKind by remember { mutableStateOf<String?>(null) }
     var showScanner by remember { mutableStateOf(false) }
@@ -1345,13 +1368,13 @@ internal fun HomeScreen(
             // the only way the thirds land on the buttons' own thirds.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    InfoChip(localIp ?: "No IP")
+                    InfoChip(localIp ?: strings.noIp)
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    InfoChip("Port ${local.port}")
+                    InfoChip(strings.portChip.fill(local.port))
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    InfoChip("Protocol 2.2")
+                    InfoChip(strings.protocolChip.fill("2.2"))
                 }
             }
         }
@@ -1737,7 +1760,11 @@ internal fun HomeScreen(
                     } else {
                         1
                     },
-                    onClick = { historyExpanded = !historyExpanded },
+                    onClick = {
+                        controller.updateSettings(
+                            settings.copy(historyExpanded = !historyExpanded),
+                        )
+                    },
                     leading = {
                         // Settings-page treatment: the row's icon rides on a
                         // circular chip, concentric with the row's leading
@@ -1931,21 +1958,38 @@ internal fun HomeScreen(
             onDismissRequest = { showScanner = false },
             title = { Text(strings.scanCode) },
             text = {
-                Box(Modifier.fillMaxWidth().height(320.dp)) {
-                    QrScannerView(modifier = Modifier.fillMaxSize(), onCode = { code ->
-                        showScanner = false
-                        val wifi = parseWifiQr(code)
-                        when {
-                            wifi != null -> scope.launch {
-                                homeNote = withContext(Dispatchers.IO) {
-                                    joinWifiNetwork(wifi.first, wifi.second, wifi.third)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp)
+                        .height(320.dp)
+                        // QR plate corner: 36dp dialog − 16dp inset = 20dp
+                        // (concentric rule, same as QrCode()).
+                        .clip(RoundedCornerShape(lsexInnerCorner(LsexCornerCard, 16.dp))),
+                ) {
+                    QrScannerView(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(
+                                RoundedCornerShape(
+                                    lsexInnerCorner(LsexCornerCard, 16.dp),
+                                ),
+                            ),
+                        onCode = { code ->
+                            showScanner = false
+                            val wifi = parseWifiQr(code)
+                            when {
+                                wifi != null -> scope.launch {
+                                    homeNote = withContext(Dispatchers.IO) {
+                                        joinWifiNetwork(wifi.first, wifi.second, wifi.third)
+                                    }
                                 }
+                                code.startsWith("http://") || code.startsWith("https://") ->
+                                    openUrl(code)
+                                else -> homeNote = strings.scannerInvalidCode
                             }
-                            code.startsWith("http://") || code.startsWith("https://") ->
-                                openUrl(code)
-                            else -> homeNote = "That code isn't a Wi-Fi or link code"
-                        }
-                    })
+                        },
+                    )
                 }
             },
             confirmButton = {
@@ -2019,7 +2063,7 @@ private fun ConnectionSettingsDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isHotspot) "Hotspot settings" else "Wi-Fi Direct settings") },
+        title = { Text(if (isHotspot) strings.hotspotSettings else strings.wifiDirectSettings) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isHotspot && !hotspotConfigEditable()) {
@@ -2364,7 +2408,7 @@ private fun FilterMenuButton(
             expanded = open,
             onDismissRequest = { open = false },
         ) {
-            LsexMenuGroup(selectable = true) {
+            LsexMenuGroup {
                 options.forEachIndexed { index, label ->
                     LsexMenuItem(
                         text = label,
@@ -3089,7 +3133,7 @@ private fun FileBrowser(
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Bottom) {
             SearchBar(
                 inputField = {
                     SearchBarDefaults.InputField(
@@ -3123,33 +3167,45 @@ private fun FileBrowser(
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 modifier = Modifier.weight(1f),
             ) {}
-            FilterMenuButton(
-                options = FileFilter.entries.map { it.name },
-                selectedIndex = FileFilter.entries.indexOf(fileFilter),
-            ) { fileFilter = FileFilter.entries[it] }
-            SortMenuButton(
-                state = sortState,
-                onState = ::applySort,
-                onlyThisFolder = if (currentPath != null) onlyThisFolder else null,
-                onOnlyThisFolder = if (currentPath != null) {
-                    { checked ->
-                        if (currentPath != null) {
-                            onUpdateSettings(
-                                if (checked) {
-                                    settings.copy(
-                                        folderSorts = settings.folderSorts +
-                                            (currentPath to sortState.encode()),
-                                    )
-                                } else {
-                                    settings.copy(folderSorts = settings.folderSorts - currentPath)
-                                },
-                            )
+            // The collapsed SearchBar's layout box is taller than its visible
+            // pill: the library reserves 8dp above the 56dp field, so centring
+            // against the box floats the buttons 4dp high. The pill sits flush
+            // with the box bottom, so align a field-height container to the
+            // bottom and centre the buttons inside it instead.
+            Row(
+                modifier = Modifier.height(SearchBarDefaults.InputFieldHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterMenuButton(
+                    options = FileFilter.entries.map { it.name },
+                    selectedIndex = FileFilter.entries.indexOf(fileFilter),
+                ) { fileFilter = FileFilter.entries[it] }
+                SortMenuButton(
+                    state = sortState,
+                    onState = ::applySort,
+                    onlyThisFolder = if (currentPath != null) onlyThisFolder else null,
+                    onOnlyThisFolder = if (currentPath != null) {
+                        { checked ->
+                            if (currentPath != null) {
+                                onUpdateSettings(
+                                    if (checked) {
+                                        settings.copy(
+                                            folderSorts = settings.folderSorts +
+                                                (currentPath to sortState.encode()),
+                                        )
+                                    } else {
+                                        settings.copy(
+                                            folderSorts = settings.folderSorts - currentPath,
+                                        )
+                                    },
+                                )
+                            }
                         }
-                    }
-                } else {
-                    null
-                },
-            )
+                    } else {
+                        null
+                    },
+                )
+            }
         }
         val loaded = entries
         when {
@@ -3219,11 +3275,19 @@ private fun FileBrowser(
                             selected = checked,
                             shapesOverride = minusRowShapes(resting = resting),
                             leading = {
+                                // Selected rows paint tertiaryContainer, so the
+                                // glyph switches to its content colour instead
+                                // of keeping the accent tint (DESIGN_SPEC §2.4).
+                                val leadingTint = if (checked) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary
+                                }
                                 if (item.isFolder) {
                                     Icon(
                                         MaterialSymbols.Outlined.Folder,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        tint = leadingTint,
                                         modifier = Modifier.size(40.dp).padding(6.dp),
                                     )
                                 } else if (
@@ -3234,7 +3298,7 @@ private fun FileBrowser(
                                     Icon(
                                         MaterialSymbols.Outlined.Apk_document,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        tint = leadingTint,
                                         modifier = Modifier.size(40.dp).padding(6.dp),
                                     )
                                 } else {
@@ -3274,7 +3338,11 @@ private fun FileBrowser(
                                         Icon(
                                             MaterialSymbols.Outlined.Chevron_right,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (checked) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
                                         )
                                     }
                                 }
@@ -3797,11 +3865,11 @@ private fun DeviceCard(
                     buildList {
                         add(
                             device.info.deviceModel
-                                ?: device.info.deviceType?.name
-                                ?: "device",
+                                ?: deviceTypeLabel(device.info.deviceType, strings)
+                                ?: strings.deviceFallback,
                         )
                         add(device.ip)
-                        add("Port ${device.info.port}")
+                        add(strings.portChip.fill(device.info.port))
                     }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = subdued,
@@ -4181,23 +4249,6 @@ private fun minusGroupShape(index: Int, count: Int): RoundedCornerShape =
     minusSegmentShape(first = index == 0, last = index == count - 1)
 
 /**
- * The shape of option [index] of [count] inside an expanded panel.
- *
- * The panel's option list continues the SAME group, so an option's
- * outer corners only round when it is the group's last segment —
- * [endsGroup] says whether the header owning the panel is the group's
- * last row.
- */
-private fun minusPanelOptionShape(
-    index: Int,
-    count: Int,
-    endsGroup: Boolean,
-): RoundedCornerShape = minusSegmentShape(
-    first = false,
-    last = endsGroup && index == count - 1,
-)
-
-/**
  * [MinusGroup] flattened into the Settings LazyColumn (Ernest,
  * 2026-11-15: "slow while scrolling the settings"). A group used to
  * be ONE lazy item, so a whole group — up to ~15 rows — composed in
@@ -4333,9 +4384,9 @@ private fun MinusSwitchRow(
  * chevron or their action icon — no pill. Researched honestly:
  * material3's only list composable is ListItem and it has no
  * pill-trailing variant — this component lives in the Material 3
- * Figma design kit, not the code library — so it is built here to
- * the kit's geometry: 24x40dp pill, fully rounded,
- * surfaceContainerHighest, 20dp glyph in onSurfaceVariant.
+ * Figma design kit, not the code library — so it is built here:
+ * 30x42dp pill, fully rounded (percent 50), tertiaryContainer with
+ * a 20dp glyph in onTertiaryContainer.
  */
 @Composable
 internal fun PillChevron(
@@ -4368,15 +4419,29 @@ internal fun PillChevron(
  * segmentedColors() defaults the container to a near-transparent
  * tone, so it is pinned to the M3 segmented-list tokens:
  * surfaceContainer, tertiaryContainer when selected).
+ *
+ * EVERY selected content role must be pinned to onTertiaryContainer,
+ * not just the headline (`selectedContentColor`): the library defaults
+ * the leading / trailing / supporting / overline roles to
+ * OnSecondaryContainer (its own selected container is
+ * SecondaryContainer), so a row painted tertiaryContainer kept a grey
+ * leading icon and subtitle while only the title followed the
+ * selection (DESIGN_SPEC §2.4 / §3.2).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun lsexSegmentedColors(): ListItemColors =
-    ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+internal fun lsexSegmentedColors(): ListItemColors {
+    val scheme = MaterialTheme.colorScheme
+    return ListItemDefaults.segmentedColors(
+        containerColor = scheme.surfaceContainer,
+        selectedContainerColor = scheme.tertiaryContainer,
+        selectedContentColor = scheme.onTertiaryContainer,
+        selectedLeadingContentColor = scheme.onTertiaryContainer,
+        selectedTrailingContentColor = scheme.onTertiaryContainer,
+        selectedSupportingContentColor = scheme.onTertiaryContainer,
+        selectedOverlineContentColor = scheme.onTertiaryContainer,
     )
+}
 
 /**
  * The minimum height of a single-line list row, expressed as 2× the app's
@@ -4856,7 +4921,12 @@ private fun MinusNavRow(
                 value != null -> Text(
                     value,
                     style = MaterialTheme.typography.labelLarge,
-                    color = scheme.primary,
+                    // The current value belongs to the emphasis family
+                    // (DESIGN_SPEC §3.2: primary is reserved for brand and
+                    // primary actions).
+                    color = scheme.tertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 else -> Icon(
                     MaterialSymbols.Outlined.Chevron_right,
@@ -4868,51 +4938,6 @@ private fun MinusNavRow(
     ) {
         Text(title, style = MaterialTheme.typography.bodyMediumEmphasized)
     }
-}
-
-/** One option inside an expanded accordion (Minus selectable row). */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun MinusSelectableRow(
-    shape: RoundedCornerShape,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val strings = LocalStrings.current
-    val scheme = MaterialTheme.colorScheme
-    // A checked option rounds out to the group's own outer corner; it
-    // used to use 16dp, a third corner scale nobody else in the app
-    // draws with.
-    val resting = if (selected) RoundedCornerShape(MinusGroupOuterCorner) else shape
-    LsexSegmentedItem(
-        index = 0,
-        count = 1,
-        selected = selected,
-        modifier = Modifier.fillMaxWidth(),
-        shapesOverride = minusRowShapes(resting = resting),
-        onClick = onClick,
-        trailing = {
-            if (selected) {
-                Icon(
-                    MaterialSymbols.Outlined.Check,
-                    contentDescription = strings.selected,
-                    tint = scheme.onTertiaryContainer,
-                )
-            }
-        },
-        content = {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) {
-                    scheme.onTertiaryContainer
-                } else {
-                    scheme.onSurface
-                },
-            )
-        },
-    )
 }
 
 /**
@@ -4929,7 +4954,7 @@ private fun MinusSelectableRow(
  *    row ([groupEnd] is true in the panel lambda).
  *
  * The gap above the panel is [ListItemDefaults.SegmentedGap] — the same 2dp
- * seam every other pair of rows in the group uses, so opening a picker does
+ * seam every other pair of rows in the group uses, so opening an editor does
  * not change the rhythm of the list.
  *
  * @param header receives the shape the row must be drawn with.
@@ -4962,56 +4987,61 @@ private fun MinusExpandableRow(
 }
 
 /**
- * A picker row: a group row that unfolds its options underneath.
+ * A picker row: the row stays a plain group row and the options open in
+ * a popup bubble anchored to it, instead of unfolding underneath.
  *
- * The options are segments of the same group, not a nested card — the
- * expanded block therefore ends exactly where the group ends, with the
-* group's own 36dp corner, and the seams between options stay at the
-* group's 2dp.
+ * Uses the app's menu bubble ([LsexMenuPopup] + [LsexMenuGroup]) so the
+ * picker shares the same 36dp bubble / 32dp concentric item corners as
+ * every other menu; the selected option carries the check mark.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MinusPickerRow(
     index: Int,
     count: Int,
-    expanded: Boolean,
     icon: ImageVector,
     title: String,
     subtitle: String? = null,
     value: String,
-    onClick: () -> Unit,
     options: List<Pair<String, String>>,
     selectedValue: String,
     onSelect: (String) -> Unit,
 ) {
-    MinusExpandableRow(
-        index = index,
-        count = count,
-        expanded = expanded,
-        header = { shape ->
-            MinusNavRow(
-                shape = shape,
-                icon = icon,
-                title = title,
-                subtitle = subtitle,
-                value = value,
-                expanded = expanded,
-                onClick = onClick,
-            )
-        },
-    ) { groupEnd ->
-        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            options.forEachIndexed { optionIndex, (optionValue, label) ->
-                MinusSelectableRow(
-                    shape = minusPanelOptionShape(
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        MinusNavRow(
+            shape = minusGroupShape(index = index, count = count),
+            icon = icon,
+            title = title,
+            subtitle = subtitle,
+            value = value,
+            onClick = { expanded = true },
+        )
+        LsexMenuPopup(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            LsexMenuGroup {
+                options.forEachIndexed { optionIndex, (optionValue, label) ->
+                    LsexMenuItem(
+                        text = label,
+                        onClick = {
+                            expanded = false
+                            onSelect(optionValue)
+                        },
                         index = optionIndex,
                         count = options.size,
-                        endsGroup = groupEnd,
-                    ),
-                    label = label,
-                    selected = selectedValue == optionValue,
-                    onClick = { onSelect(optionValue) },
-                )
+                        selected = selectedValue == optionValue,
+                        trailingIcon = {
+                            if (selectedValue == optionValue) {
+                                Icon(
+                                    MaterialSymbols.Outlined.Check,
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -5160,10 +5190,11 @@ private fun MinusThemeModeGroup(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
+    val strings = LocalStrings.current
     val options = listOf(
-        MaterialSymbols.OutlinedFilled.Brightness_4 to "System",
-        MaterialSymbols.OutlinedFilled.Light_mode to "Light",
-        MaterialSymbols.OutlinedFilled.Dark_mode to "Dark",
+        MaterialSymbols.OutlinedFilled.Brightness_4 to strings.themeSystem,
+        MaterialSymbols.OutlinedFilled.Light_mode to strings.themeLight,
+        MaterialSymbols.OutlinedFilled.Dark_mode to strings.themeDark,
     )
     // Assembled by hand: see ConnectedChoiceGroup for why 1.13's
     // ButtonGroup no longer fits a hand-styled segmented row.
@@ -5228,24 +5259,21 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
             copied = false
         }
     }
-    Column(Modifier.fillMaxSize().background(pageBackground())) {
-        LsexPageHeader(
-            scrolled = false,
-            containerColor = pageBackground(),
-            onBack = onDismiss,
-        ) {
-            LsexPageTitle(strings.shareLsex)
-        }
+    LsexSubPageScaffold(
+        title = strings.shareLsex,
+        onBack = onDismiss,
+        containerColor = pageBackground(),
+    ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(16.dp),
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             // The 16dp page padding already sits between the list and
             // the screen edge, so only the remainder is needed here.
             contentPadding = PaddingValues(
-                bottom = LsexFloatingBarClearance - 16.dp,
+                top = innerPadding.calculateTopPadding() + 16.dp,
+                bottom = LsexFloatingBarClearance,
             ),
         ) {
             // The rows are ONE group: 36dp at the outer ends, 4dp seams
@@ -5298,40 +5326,61 @@ private fun ShareAppContent(onDismiss: () -> Unit) {
  * new one, and the corner clip had no surface to cut. Painting the page
  * is what makes the push read as a push.
  *
- * [header] is what the page is TITLED with, and it sits OUTSIDE the
- * list: the title used to be the list's first item, so it scrolled away
- * with the content and a subpage lost its back arrow the moment you
- * scrolled. The band gets the list's scroll state so it can raise its
- * hairline once content has slid underneath.
+ * A subpage passes [title] + [onBack] and gets [LsexSubPageScaffold]'s
+ * large collapsing top bar (the same pattern as ETA's `EtaScaffoldPage`);
+ * the root page passes [header] and keeps the pinned title band.
  *
  * The padding is the same on every page: 16dp sides, 12dp under the
- * title band, 128dp at the bottom so the last group clears the gesture
+ * title bar, 128dp at the bottom so the last group clears the gesture
  * bar.
  */
 @Composable
 private fun SettingsPage(
     listState: LazyListState = rememberLazyListState(),
     header: (@Composable (scrolled: Boolean) -> Unit)? = null,
+    title: String? = null,
+    onBack: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(pageBackground()),
-    ) {
-        if (header != null) header(listState.canScrollBackward)
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            state = listState,
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = if (header == null) 16.dp else 12.dp,
-                bottom = LsexFloatingBarClearance,
-            ),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-            content = content,
-        )
+    if (title != null && onBack != null) {
+        LsexSubPageScaffold(
+            title = title,
+            onBack = onBack,
+            containerColor = pageBackground(),
+        ) { innerPadding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = innerPadding.calculateTopPadding() + 12.dp,
+                    bottom = LsexFloatingBarClearance,
+                ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                content = content,
+            )
+        }
+    } else {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(pageBackground()),
+        ) {
+            if (header != null) header(listState.canScrollBackward)
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                state = listState,
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = if (header == null) 16.dp else 12.dp,
+                    bottom = LsexFloatingBarClearance,
+                ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                content = content,
+            )
+        }
     }
 }
 
@@ -5391,20 +5440,20 @@ internal fun SettingsScreen(
         "send" to strings.send,
     )
     // Every language the official LocalSend ships (UiStrings.kt).
-    val languageOptions = listOf("system" to "System") + UiLanguageOptions
+    val languageOptions = listOf("system" to strings.languageSystem) + UiLanguageOptions
     val deviceTypeOptions = listOf(
-        "" to "Automatic",
-        "mobile" to "Mobile",
-        "desktop" to "Desktop",
-        "web" to "Web",
-        "headless" to "Headless",
-        "server" to "Server",
+        "" to strings.deviceTypeAuto,
+        "mobile" to strings.deviceTypeMobile,
+        "desktop" to strings.desktop,
+        "web" to strings.deviceTypeWeb,
+        "headless" to strings.deviceTypeHeadless,
+        "server" to strings.server,
     )
     val orderOptions = listOf(
-        "smallest" to "Smallest files first",
-        "arrival" to "Arrival order",
-        "largest" to "Largest files first",
-        "name" to "By name",
+        "smallest" to strings.orderSmallest,
+        "arrival" to strings.orderArrival,
+        "largest" to strings.orderLargest,
+        "name" to strings.orderName,
     )
 
     // ── The page stack ─────────────────────────────────────────────
@@ -5621,28 +5670,21 @@ internal fun SettingsScreen(
                                     }
                                 }
                             }
-                            // One expandable section holds the whole option
-                            // list: the options are the group's next segments,
-                            // so they follow its seams and its end corner
-                            // instead of forming a card of their own.
                             add { index, count, _ ->
                                 MinusPickerRow(
                                     index = index,
                                     count = count,
-                                    expanded = expandedPicker == "type",
                                     icon = MaterialSymbols.OutlinedFilled.Info,
                                     title = strings.deviceType,
                                     value = deviceTypeOptions
                                         .firstOrNull { it.first == settings.deviceType }
-                                        ?.second ?: "Automatic",
-                                    onClick = { togglePicker("type") },
+                                        ?.second ?: strings.deviceTypeAuto,
                                     options = deviceTypeOptions,
                                     selectedValue = settings.deviceType,
                                     onSelect = { value ->
                                         controller.updateSettings(
                                             settings.copy(deviceType = value),
                                         )
-                                        expandedPicker = null
                                     },
                                 )
                             }
@@ -5786,9 +5828,8 @@ internal fun SettingsScreen(
         }
         entry<SettingsRoute.General>(swipeDismiss = navSwipeDismiss) {
             SettingsPage(
-                header = { scrolled ->
-                    PageHeader(strings.general, scrolled) { backStack.removeLastOrNull() }
-                },
+                title = strings.general,
+                onBack = { backStack.removeLastOrNull() },
             ) {
                 minusGroupItems(
                         title = null,
@@ -5956,26 +5997,21 @@ internal fun SettingsScreen(
                                     },
                                 )
                             }
-                            // The options are the group's next segments; see
-                            // the "Device type" picker above.
                             add { index, count, _ ->
                                 MinusPickerRow(
                                     index = index,
                                     count = count,
-                                    expanded = expandedPicker == "language",
                                     icon = MaterialSymbols.OutlinedFilled.Language,
                                     title = strings.language,
                                     value = languageOptions
                                         .firstOrNull { it.first == settings.language }
-                                        ?.second ?: "System",
-                                    onClick = { togglePicker("language") },
+                                        ?.second ?: strings.languageSystem,
                                     options = languageOptions,
                                     selectedValue = settings.language,
                                     onSelect = { value ->
                                         controller.updateSettings(
                                             settings.copy(language = value),
                                         )
-                                        expandedPicker = null
                                     },
                                 )
                             }
@@ -5983,21 +6019,18 @@ internal fun SettingsScreen(
                                 MinusPickerRow(
                                     index = index,
                                     count = count,
-                                    expanded = expandedPicker == "startupPage",
                                     icon = MaterialSymbols.OutlinedFilled.Home,
                                     title = strings.startupPage,
                                     subtitle = strings.startupPageNote,
                                     value = startupPageOptions
                                         .firstOrNull { it.first == settings.startupPage }
                                         ?.second ?: strings.home,
-                                    onClick = { togglePicker("startupPage") },
                                     options = startupPageOptions,
                                     selectedValue = settings.startupPage,
                                     onSelect = { value ->
                                         controller.updateSettings(
                                             settings.copy(startupPage = value),
                                         )
-                                        expandedPicker = null
                                     },
                                 )
                             }
@@ -6068,9 +6101,8 @@ internal fun SettingsScreen(
         }
         entry<SettingsRoute.Desktop>(swipeDismiss = navSwipeDismiss) {
             SettingsPage(
-                header = { scrolled ->
-                    PageHeader(strings.desktop, scrolled) { backStack.removeLastOrNull() }
-                },
+                title = strings.desktop,
+                onBack = { backStack.removeLastOrNull() },
             ) {
                 if (platformDeviceType() == DeviceType.desktop) {
                 minusGroupItems(
@@ -6126,9 +6158,8 @@ internal fun SettingsScreen(
         }
         entry<SettingsRoute.Receive>(swipeDismiss = navSwipeDismiss) {
             SettingsPage(
-                header = { scrolled ->
-                    PageHeader(strings.receive, scrolled) { backStack.removeLastOrNull() }
-                },
+                title = strings.receive,
+                onBack = { backStack.removeLastOrNull() },
             ) {
                 minusGroupItems(
                         title = null,
@@ -6338,9 +6369,8 @@ internal fun SettingsScreen(
         }
         entry<SettingsRoute.Sending>(swipeDismiss = navSwipeDismiss) {
             SettingsPage(
-                header = { scrolled ->
-                    PageHeader(strings.sending, scrolled) { backStack.removeLastOrNull() }
-                },
+                title = strings.sending,
+                onBack = { backStack.removeLastOrNull() },
             ) {
                 if (advanced) {
                 minusGroupItems(
@@ -6416,9 +6446,8 @@ internal fun SettingsScreen(
         }
         entry<SettingsRoute.Connection>(swipeDismiss = navSwipeDismiss) {
             SettingsPage(
-                header = { scrolled ->
-                    PageHeader(strings.connection, scrolled) { backStack.removeLastOrNull() }
-                },
+                title = strings.connection,
+                onBack = { backStack.removeLastOrNull() },
             ) {
                 minusGroupItems(
                         title = null,
@@ -6441,26 +6470,21 @@ internal fun SettingsScreen(
                                     onClick = { connDialog = "p2p" },
                                 )
                             }
-                            // The options are the group's next segments; see
-                            // the "Device type" picker above.
                             add { index, count, _ ->
                                 MinusPickerRow(
                                     index = index,
                                     count = count,
-                                    expanded = expandedPicker == "order",
                                     icon = MaterialSymbols.OutlinedFilled.Sort,
                                     title = strings.receiveQueueOrder,
                                     value = orderOptions
                                         .firstOrNull { it.first == settings.receiveOrder }
-                                        ?.second ?: "Smallest files first",
-                                    onClick = { togglePicker("order") },
+                                        ?.second ?: strings.orderSmallest,
                                     options = orderOptions,
                                     selectedValue = settings.receiveOrder,
                                     onSelect = { value ->
                                         controller.updateSettings(
                                             settings.copy(receiveOrder = value),
                                         )
-                                        expandedPicker = null
                                     },
                                 )
                             }
@@ -6471,9 +6495,8 @@ internal fun SettingsScreen(
         }
         entry<SettingsRoute.Network>(swipeDismiss = navSwipeDismiss) {
             SettingsPage(
-                header = { scrolled ->
-                    PageHeader(strings.network, scrolled) { backStack.removeLastOrNull() }
-                },
+                title = strings.network,
+                onBack = { backStack.removeLastOrNull() },
             ) {
                 minusGroupItems(
                         title = null,
@@ -6676,9 +6699,8 @@ internal fun SettingsScreen(
         }
         entry<SettingsRoute.Favorites>(swipeDismiss = navSwipeDismiss) {
             SettingsPage(
-                header = { scrolled ->
-                    PageHeader(strings.favorites, scrolled) { backStack.removeLastOrNull() }
-                },
+                title = strings.favorites,
+                onBack = { backStack.removeLastOrNull() },
             ) {
                 if ((settings.favorites.isNotEmpty() || settings.favoriteDevices.isNotEmpty())) {
                 val legacyFavorites = settings.favorites.filter { fp ->
@@ -6976,24 +6998,18 @@ internal fun SettingsScreen(
  * the groups scroll under it and the back arrow is always reachable.
  */
 /**
- * A page title band: the app's single header, with the page background as
- * its resting colour.
- *
- * It is [LsexPageHeader] plus the one thing every page in this app agrees on
- * (its own background), and [LsexPageTitle] for the text so all levels share
- * one type style. The back arrow and the status bar strip come from the
- * shared component — no page draws its own.
+ * A ROOT page title band: [LsexPageHeader] with the page background as its
+ * resting colour and [LsexPageTitle] for the text. Subpages get the large
+ * collapsing bar from [LsexSubPageScaffold] instead.
  */
 @Composable
 private fun PageHeader(
     title: String,
     scrolled: Boolean = false,
-    onBack: (() -> Unit)? = null,
 ) {
     LsexPageHeader(
         scrolled = scrolled,
         containerColor = pageBackground(),
-        onBack = onBack,
     ) {
         LsexPageTitle(title)
     }
@@ -7425,13 +7441,30 @@ private data class DeviceTransferGroup(
 
 private fun groupJobsByDevice(jobs: List<OutboxJob>): List<DeviceTransferGroup> =
     jobs.groupBy { it.targetIdentity }.map { (identity, list) ->
+        // A job whose files are all DONE is finished for display even if
+        // the outbox hasn't flipped its own `finished` flag yet.
+        fun done(job: OutboxJob): Boolean =
+            job.finished ||
+                (job.files.isNotEmpty() && job.files.all { it.status == TransferStatus.DONE })
         DeviceTransferGroup(
             identity = identity,
             label = list.last().targetAlias,
-            activeJobs = list.filter { !it.finished },
-            finishedJobs = list.filter { it.finished },
+            activeJobs = list.filter { !done(it) },
+            finishedJobs = list.filter { done(it) },
         )
     }
+
+/** Outer corner of a file row nested 16dp inside a 36dp card: 36 − 16 = 20dp. */
+private val OutboxFileOuterCorner = lsexInnerCorner(LsexCornerCard, 16.dp)
+
+/** Segmented file-row shape: 20dp at the group's ends, 4dp at inner seams. */
+private fun outboxFileShape(index: Int, count: Int): RoundedCornerShape =
+    RoundedCornerShape(
+        topStart = if (index == 0) OutboxFileOuterCorner else LsexCornerSeam,
+        topEnd = if (index == 0) OutboxFileOuterCorner else LsexCornerSeam,
+        bottomStart = if (index == count - 1) OutboxFileOuterCorner else LsexCornerSeam,
+        bottomEnd = if (index == count - 1) OutboxFileOuterCorner else LsexCornerSeam,
+    )
 
 /**
  * One device's transfer as ONE card: every job aimed at the same peer is
@@ -7473,8 +7506,8 @@ private fun DeviceTransferCard(
             Modifier.padding(MinusCardButtonPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (showDeviceLabel) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showDeviceLabel) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             group.label,
@@ -7488,49 +7521,45 @@ private fun DeviceTransferCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (!finished && jobs.any { it.chunked }) {
-                        InfoChip(strings.resumable)
-                    }
-                    if (finished || !inFlight) {
-                        LsexIconButton(
-                            onClick = { jobs.forEach { controller.dismissOutboxJob(it.id) } },
-                        ) {
-                            Icon(
-                                MaterialSymbols.Outlined.Close,
-                                contentDescription = strings.remove,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                } else {
+                    // Per-device sheet: the state lives in the card header
+                    // (instead of a section title above the card).
+                    Text(
+                        if (finished) strings.completed else strings.sending,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-            } else if (!finished && (jobs.any { it.chunked } || !inFlight)) {
-                // Per-device sheet: the section title already carries the
-                // state, so the card only keeps the trailing controls.
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (jobs.any { it.chunked }) InfoChip(strings.resumable)
-                    if (!inFlight) {
-                        LsexIconButton(
-                            onClick = { jobs.forEach { controller.dismissOutboxJob(it.id) } },
-                        ) {
-                            Icon(
-                                MaterialSymbols.Outlined.Close,
-                                contentDescription = strings.remove,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                if (!finished && jobs.any { it.chunked }) {
+                    InfoChip(strings.resumable)
+                }
+                if (finished || !inFlight) {
+                    LsexIconButton(
+                        onClick = { jobs.forEach { controller.dismissOutboxJob(it.id) } },
+                    ) {
+                        Icon(
+                            MaterialSymbols.Outlined.Close,
+                            contentDescription = strings.remove,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
+            val fileEntries = jobs.flatMap { job ->
+                job.files.map { file -> job to file }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                jobs.forEach { job ->
+                fileEntries.forEachIndexed { index, (job, file) ->
                     val enabled = job.files.none { it.status == TransferStatus.ACTIVE }
-                    job.files.forEach { file ->
-                        OutboxFileRow(controller, job, file, enabled = enabled)
-                    }
+                    OutboxFileRow(
+                        controller = controller,
+                        job = job,
+                        file = file,
+                        enabled = enabled,
+                        shape = outboxFileShape(index, fileEntries.size),
+                    )
                 }
             }
             if (!finished) {
@@ -7613,12 +7642,13 @@ private fun OutboxFileRow(
     job: OutboxJob,
     file: OutboxFile,
     enabled: Boolean,
+    shape: RoundedCornerShape,
 ) {
     val strings = LocalStrings.current
     Surface(
-        // Nested in [DeviceTransferCard]'s 16dp-padded column, so it takes
-        // the concentric inner corner: 36 − 16 = 20dp.
-        shape = RoundedCornerShape(lsexInnerCorner(LsexCornerCard, 16.dp)),
+        // Nested in [DeviceTransferCard]'s 16dp-padded column: group ends
+        // take the concentric 20dp corner, inner seams 4dp ([LsexCornerSeam]).
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -7929,7 +7959,7 @@ private fun DeviceInfoDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 InfoRow(strings.model, info.deviceModel ?: "—")
-                InfoRow(strings.type, info.deviceType?.name ?: "—")
+                InfoRow(strings.type, deviceTypeLabel(info.deviceType, strings) ?: "—")
                 InfoRow(strings.address, "${device.ip}:${info.port}")
                 InfoRow("Protocol", "${info.version} (${info.protocol})")
                 InfoRow("Web share", if (info.download) "Available" else "Off")
@@ -8052,6 +8082,14 @@ private fun deviceIcon(type: DeviceType?): ImageVector = when (type) {
     DeviceType.web -> MaterialSymbols.Outlined.Language
     else -> MaterialSymbols.Outlined.Computer
 }
+private fun deviceTypeLabel(type: DeviceType?, strings: UiStrings): String? = when (type) {
+    DeviceType.mobile -> strings.deviceTypeMobile
+    DeviceType.desktop -> strings.desktop
+    DeviceType.web -> strings.deviceTypeWeb
+    DeviceType.headless -> strings.deviceTypeHeadless
+    DeviceType.server -> strings.server
+    null -> null
+}
 
 private fun formatSize(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
@@ -8073,8 +8111,8 @@ private fun ConnectivityTile(
         modifier = modifier.height(76.dp),
         shape = RoundedCornerShape(LsexCornerCard),
         colors = CardDefaults.cardColors(
-            containerColor = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
-            contentColor = if (active) scheme.onPrimaryContainer else scheme.onSurface,
+            containerColor = if (active) scheme.tertiaryContainer else scheme.surfaceContainerHigh,
+            contentColor = if (active) scheme.onTertiaryContainer else scheme.onSurface,
         ),
     ) {
         Column(
@@ -8085,7 +8123,7 @@ private fun ConnectivityTile(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (active) scheme.onPrimaryContainer else scheme.primary,
+                tint = if (active) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
             )
             Spacer(Modifier.height(5.dp))
@@ -8134,6 +8172,72 @@ private val AvatarOptions: List<Pair<String, String>> = listOf(
 
 // ── Share page (Ernest's mockup): devices, split Send, picker grid ────────
 
+/**
+ * Position shape for tile (row, col) of the Share picker's [rows]×[cols]
+ * grid. The grid is ONE segmented group laid out in two dimensions, so
+ * only the grid's four outer corners take [MinusGroupOuterCorner] (36dp);
+ * every edge that meets a neighbour is a [MinusGroupInnerCorner] (4dp)
+ * seam, exactly like a list group's middle rows.
+ */
+private fun shareTileShape(
+    row: Int,
+    col: Int,
+    rows: Int = 2,
+    cols: Int = 3,
+): RoundedCornerShape = RoundedCornerShape(
+    topStart = if (row == 0 && col == 0) MinusGroupOuterCorner else MinusGroupInnerCorner,
+    topEnd = if (row == 0 && col == cols - 1) MinusGroupOuterCorner else MinusGroupInnerCorner,
+    bottomStart = if (row == rows - 1 && col == 0) MinusGroupOuterCorner else MinusGroupInnerCorner,
+    bottomEnd = if (row == rows - 1 && col == cols - 1) MinusGroupOuterCorner else MinusGroupInnerCorner,
+)
+
+/**
+ * One tile of the Share picker grid. Resting geometry is its place in the
+ * segmented group ([shareTileShape]); while held down the corners round
+ * out to [LsexCornerCard] on the same FastSpatial spring the segmented
+ * list rows use for their press morph ([animatedSegmentCorner]), so the
+ * tile reacts like a list row instead of only rippling.
+ */
+@Composable
+private fun SharePickerTile(
+    label: String,
+    icon: ImageVector,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val target: Shape = if (pressed) RoundedCornerShape(LsexCornerCard) else shape
+    val animatedShape = animatedSegmentCorner(target)
+    Surface(
+        shape = animatedShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier
+            .clip(animatedShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
+    ) {
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                modifier = Modifier.size(28.dp),
+                tint = MaterialTheme.colorScheme.tertiary,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShareScreen(
@@ -8148,8 +8252,6 @@ internal fun ShareScreen(
     onShowTransfers: () -> Unit,
     onShowDeviceTransfers: (DiscoveredDevice) -> Unit = {},
     onShareViaLink: () -> Unit,
-    /** Open the phone-only input page (text → the PC's input-from-web). */
-    onInputFromWeb: () -> Unit = {},
     /**
      * Open the full-screen content picker. The picker is a page of the ROOT
      * stack, not a dialog inside this screen: it has to slide in with the
@@ -8307,6 +8409,10 @@ internal fun ShareScreen(
         if (!controller.scanning.value) pullRefreshing = false
     }
     val ptrState = rememberPullToRefreshState()
+    // The indicator belongs to the scrolling area below the pinned title
+    // band, not to the status bar strip: offset it by the band's measured
+    // height so it slides out from under the wordmark.
+    var headerHeightPx by remember { mutableIntStateOf(0) }
     PullToRefreshBox(
         modifier = Modifier
             .focusRequester(pageFocusRequester)
@@ -8345,7 +8451,13 @@ internal fun ShareScreen(
             PullToRefreshDefaults.LoadingIndicator(
                 state = ptrState,
                 isRefreshing = pullRefreshing,
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        top = with(LocalDensity.current) {
+                            headerHeightPx.toDp()
+                        },
+                    ),
             )
         },
     ) {
@@ -8356,18 +8468,7 @@ internal fun ShareScreen(
         LsexPageHeader(
             scrolled = listState.canScrollBackward,
             containerColor = pageBackground(),
-            actions = {
-                // Phones only: the PC runs only input-from-web, typing on a
-                // desktop is faster anyway.
-                if (platformDeviceType() == DeviceType.mobile) {
-                    LsexIconButton(onClick = onInputFromWeb) {
-                        Icon(
-                            MaterialSymbols.OutlinedFilled.Keyboard,
-                            contentDescription = strings.inputFromWeb,
-                        )
-                    }
-                }
-            },
+            modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
         ) { LsexWordmark() }
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
@@ -8700,41 +8801,34 @@ internal fun ShareScreen(
                 Triple("Apps", MaterialSymbols.Outlined.Apps) { onOpenPicker(ContentTab.Apps) },
                 Triple("Text", MaterialSymbols.Outlined.Chat) { showTextComposer = true },
             )
-            Column(
-                Modifier.padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                tiles.chunked(3).forEach { rowTiles ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        rowTiles.forEach { (label, icon, action) ->
-                            Surface(
-                                shape = RoundedCornerShape(LsexCornerCard),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(92.dp)
-                                    .clip(RoundedCornerShape(LsexCornerCard))
-                                    .clickable { action() },
-                            ) {
-                                Column(
-                                    Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Icon(
-                                        icon,
-                                        contentDescription = label,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.tertiary,
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(label, style = MaterialTheme.typography.labelLarge)
-                                }
+            Column(Modifier.padding(bottom = 16.dp)) {
+                // The six tiles are ONE segmented group laid out in a 3×2
+                // grid: 2dp seams between neighbours (SegmentedGap), 36dp
+                // outer corners, 4dp seams inside — same as the list groups.
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    tiles.chunked(3).forEachIndexed { rowIndex, rowTiles ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                        ) {
+                            rowTiles.forEachIndexed { colIndex, tile ->
+                                val (label, icon, action) = tile
+                                SharePickerTile(
+                                    label = label,
+                                    icon = icon,
+                                    shape = shareTileShape(rowIndex, colIndex),
+                                    onClick = action,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(92.dp),
+                                )
                             }
+                            repeat(3 - rowTiles.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        repeat(3 - rowTiles.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
                 LsexOutlinedButton(
                     onClick = {
                         clipboard()?.takeIf { it.isNotBlank() }?.let { text ->
@@ -8990,30 +9084,20 @@ internal fun PickerScreen(
         ContentTab.Apps, ContentTab.Photos, ContentTab.Videos,
         ContentTab.Audio, ContentTab.Files,
     )
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(pageBackground()),
-    ) {
-        // Same header as every other page — the back arrow and the status
-        // bar strip come from the shared component, and the "Done" count
-        // lives in its trailing actions slot instead of a hand-rolled row.
-        LsexPageHeader(
-            scrolled = false,
-            containerColor = pageBackground(),
-            onBack = onDismiss,
-            actions = {
-                LsexButton(onClick = onDismiss) {
-                    Text(strings.doneCount.fill(stagedCount))
-                }
-            },
-        ) {
-            LsexPageTitle(strings.addFiles)
-        }
+    LsexSubPageScaffold(
+        title = strings.addFiles,
+        onBack = onDismiss,
+        containerColor = pageBackground(),
+        actions = {
+            LsexButton(onClick = onDismiss) {
+                Text(strings.doneCount.fill(stagedCount))
+            }
+        },
+    ) { innerPadding ->
         Column(
             Modifier
-                .fillMaxWidth()
-                .weight(1f)
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
                 .padding(horizontal = 12.dp),
         ) {
                 // Ernest (v0.10.0): NO tabs — the content sections
@@ -9402,7 +9486,9 @@ fun TransferSheet(
                 }
             }
             if (activeGroups.isNotEmpty()) {
-                item { SectionTitle(strings.sending) }
+                // Per-device sheets put the state in the card header, so
+                // the section title is only for the unified list.
+                if (deviceIdentity == null) item { SectionTitle(strings.sending) }
                 items(activeGroups, key = { "active:${it.identity}" }) { group ->
                     DeviceTransferCard(
                         controller = controller,
@@ -9413,32 +9499,11 @@ fun TransferSheet(
                 }
             }
             if (finishedGroups.isNotEmpty()) {
-                val finishedFileCount = finishedGroups.sumOf { group ->
-                    group.finishedJobs.sumOf { it.files.size }
-                }
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionTitle("${strings.completed} · $finishedFileCount")
-                        if (deviceIdentity != null) {
-                            // Per-device sheet: one card, so the dismiss
-                            // control rides the section title instead of a
-                            // duplicate card header.
-                            Spacer(Modifier.weight(1f))
-                            LsexIconButton(
-                                onClick = {
-                                    finishedGroups.forEach { group ->
-                                        group.finishedJobs.forEach { controller.dismissOutboxJob(it.id) }
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    MaterialSymbols.Outlined.Close,
-                                    contentDescription = strings.remove,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                if (deviceIdentity == null) {
+                    val finishedFileCount = finishedGroups.sumOf { group ->
+                        group.finishedJobs.sumOf { it.files.size }
                     }
+                    item { SectionTitle("${strings.completed} · $finishedFileCount") }
                 }
                 items(finishedGroups, key = { "finished:${it.identity}" }) { group ->
                     DeviceTransferCard(
@@ -10015,9 +10080,9 @@ private fun GlobalTransferPill(
 /**
  * Share / receive through the local web page.
  *
- * A page of the ROOT navigation stack: it draws the app's shared header (so
- * its title band matches every other page) and lets the runtime animate it in
- * and out, instead of being a dialog with its own slide.
+ * A page of the ROOT navigation stack: it uses the shared subpage scaffold
+ * (large collapsing title + round back button) and lets the runtime animate
+ * it in and out, instead of being a dialog with its own slide.
  */
 @Composable
 private fun LinkPage(
@@ -10029,25 +10094,18 @@ private fun LinkPage(
 ) {
     val strings = LocalStrings.current
     val scrollState = rememberScrollState()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(pageBackground()),
-    ) {
-        LsexPageHeader(
-            scrolled = scrollState.value > 0,
-            containerColor = pageBackground(),
-            onBack = onBack,
-        ) {
-            LsexPageTitle(strings.linkSharing)
-        }
+    LsexSubPageScaffold(
+        title = strings.linkSharing,
+        onBack = onBack,
+        containerColor = pageBackground(),
+    ) { innerPadding ->
         Column(
             Modifier
-                .fillMaxWidth()
-                .weight(1f)
+                .fillMaxSize()
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
         ) {
+            Spacer(Modifier.height(innerPadding.calculateTopPadding()))
             Text(
                 "Anyone on this network with the link can open the page to download the files you share — and to send files to you (you approve each upload, unless auto-accept is on).",
                 style = MaterialTheme.typography.bodyMedium,
@@ -10146,7 +10204,11 @@ private const val InputHealthIntervalMs = 5_000L
 @Composable
 private fun InputPage(
     controller: LocalSendController,
-    onBack: () -> Unit,
+    /**
+     * Clear the phone's floating bottom bar while the keyboard is down. The
+     * wide layout has no bar under the sheet, so it passes false.
+     */
+    reserveBottomBar: Boolean = true,
 ) {
     val strings = LocalStrings.current
     val settings by controller.settings.collectAsState()
@@ -10155,7 +10217,9 @@ private fun InputPage(
     /** null = first health check still in flight. */
     var serverState by remember { mutableStateOf<InputServerState?>(null) }
     var probeGeneration by remember { mutableStateOf(0) }
-    var text by remember { mutableStateOf("") }
+    // The draft and history survive tab switches: the tab content leaves the
+    // composition when another destination is selected.
+    var text by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<InputSendOutcome?>(null) }
     var remote by remember { mutableStateOf<InputRemoteSettings?>(null) }
@@ -10167,9 +10231,9 @@ private fun InputPage(
 
     // Same session history as input-from-web's web UI: sent texts are kept,
     // ‹ / › step through them and restore whatever was being typed as a draft.
-    val history = remember { mutableStateListOf<String>() }
-    var histIdx by remember { mutableIntStateOf(0) }
-    var draft by remember { mutableStateOf("") }
+    var history by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var histIdx by rememberSaveable { mutableIntStateOf(0) }
+    var draft by rememberSaveable { mutableStateOf("") }
 
     val connected = serverState == InputServerState.Connected
     val configured = settings.inputServerUrl.isNotBlank()
@@ -10279,7 +10343,7 @@ private fun InputPage(
             outcome = if (result.ok) null else result
             when {
                 result.ok -> {
-                    history.add(value)
+                    history = history + value
                     histIdx = history.size
                     draft = ""
                     text = ""
@@ -10315,6 +10379,17 @@ private fun InputPage(
         }
     }
 
+    // Clear the floating bottom bar (64dp tall, on top of the system
+    // navigation bar) while the keyboard is down, and the IME while it is up.
+    // Taking the max of the two — instead of swapping them on a boolean —
+    // keeps the inset continuous through the keyboard animation, so the
+    // content tracks the IME without jumping a bar's height at either end.
+    val imeInsets = WindowInsets.ime
+    val navInsets = WindowInsets.navigationBars
+    val bottomInsets = remember(reserveBottomBar, imeInsets, navInsets) {
+        val bar = if (reserveBottomBar) WindowInsets(bottom = 64.dp) else WindowInsets(0.dp)
+        imeInsets.union(navInsets.add(bar))
+    }
     Surface(
         color = pageBackground(),
         modifier = Modifier.fillMaxSize(),
@@ -10322,13 +10397,42 @@ private fun InputPage(
         Column(
             Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding(),
+                .windowInsetsPadding(bottomInsets),
         ) {
             LsexPageHeader(
                 scrolled = false,
                 containerColor = pageBackground(),
-                onBack = onBack,
+                actions = {
+                    if (connected) {
+                        // Which input-from-web this phone types into; tapping
+                        // it edits the address and token. Capped so a long
+                        // address ellipsizes instead of squeezing the title.
+                        LsexOutlinedButton(
+                            onClick = { showServerDialog = true },
+                            modifier = Modifier.widthIn(max = 176.dp),
+                            contentPadding = ButtonDefaults.SmallContentPadding,
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(8.dp),
+                            ) {}
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                serverLabel ?: strings.inputServerNone,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Icon(
+                                MaterialSymbols.Outlined.Expand_more,
+                                contentDescription = strings.inputServer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
             ) { LsexPageTitle(strings.inputFromWeb) }
 
             if (connected) {
@@ -10338,29 +10442,6 @@ private fun InputPage(
                         .padding(horizontal = 16.dp)
                         .padding(top = 8.dp, bottom = 12.dp),
                 ) {
-                    // Which input-from-web this phone types into; tapping it
-                    // edits the address and token.
-                    LsexOutlinedButton(onClick = { showServerDialog = true }) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(8.dp),
-                        ) {}
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            serverLabel ?: strings.inputServerNone,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Icon(
-                            MaterialSymbols.Outlined.Expand_more,
-                            contentDescription = strings.inputServer,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = text,
                         onValueChange = {
@@ -10519,12 +10600,28 @@ private fun InputPage(
             },
             title = { Text(strings.inputScanQr) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    // AlertDialog puts the text slot flush under the title
+                    // line box; give the preview its own breathing room.
+                    Modifier.padding(top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Box(
-                        Modifier.fillMaxWidth().height(320.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .height(320.dp)
+                            // QR plate corner: 36dp dialog − 16dp inset = 20dp
+                            // (concentric rule, same as QrCode()).
+                            .clip(RoundedCornerShape(lsexInnerCorner(LsexCornerCard, 16.dp))),
                     ) {
                         QrScannerView(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(
+                                    RoundedCornerShape(
+                                        lsexInnerCorner(LsexCornerCard, 16.dp),
+                                    ),
+                                ),
                             onCode = { code ->
                                 if (applyScannedCode(code)) {
                                     showQrScanner = false
@@ -10554,7 +10651,7 @@ private fun InputPage(
     }
 
     if (showSettings && connected) {
-        InputSettingsDialog(
+        InputSettingsSheet(
             controller = controller,
             onDismiss = { showSettings = false },
             onLoaded = { remote = it },
@@ -10770,15 +10867,16 @@ private fun InputServerDialog(
  * Every change is written straight through: the phone does not keep a copy,
  * so the web UI and the phone can never disagree.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun InputSettingsDialog(
+private fun InputSettingsSheet(
     controller: LocalSendController,
     onDismiss: () -> Unit,
     onLoaded: (InputRemoteSettings?) -> Unit,
 ) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var reloadToken by remember { mutableStateOf(0) }
     var loaded by remember { mutableStateOf(false) }
     var remote by remember { mutableStateOf<InputRemoteSettings?>(null) }
@@ -10806,26 +10904,40 @@ private fun InputSettingsDialog(
         }
     }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        icon = {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        MaterialSymbols.OutlinedFilled.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
+        sheetState = sheetState,
+    ) {
+        SyncSystemBars()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            MaterialSymbols.OutlinedFilled.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    strings.inputSettings,
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
-        },
-        title = { Text(strings.inputSettings) },
-        text = {
+            Spacer(Modifier.height(20.dp))
             when {
                 !loaded -> Box(
                     Modifier
@@ -10855,87 +10967,87 @@ private fun InputSettingsDialog(
                 }
                 else -> {
                     val current = remote!!
-                    Column(
-                        Modifier.verticalScroll(rememberScrollState()),
-                    ) {
-                        MinusGroupHeader(strings.inputMethod)
-                        ConnectedChoiceGroup(
-                            options = listOf(
-                                MaterialSymbols.Outlined.Edit to strings.inputMethodType,
-                                MaterialSymbols.Outlined.Content_copy to
-                                    strings.inputMethodClipboard,
-                            ),
-                            selectedIndex = if (current.method == "clipboard") 1 else 0,
-                            uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            onSelect = {
-                                save(current.copy(method = if (it == 1) "clipboard" else "type"))
-                            },
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        MinusGroupHeader(strings.inputPasteKey)
-                        ConnectedChoiceGroup(
-                            options = listOf(
-                                MaterialSymbols.Outlined.Content_copy to "Ctrl+V",
-                                MaterialSymbols.Outlined.Content_copy to "Ctrl+Shift+V",
-                            ),
-                            selectedIndex = if (current.pasteKey.contains("shift", true)) 1 else 0,
-                            uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            onSelect = {
-                                save(
-                                    current.copy(
-                                        pasteKey = if (it == 1) "ctrl+shift+v" else "ctrl+v",
-                                    ),
-                                )
-                            },
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(
-                                ListItemDefaults.SegmentedGap,
-                            ),
-                        ) {
-                            MinusSwitchRow(
-                                index = 0,
-                                count = 3,
-                                icon = MaterialSymbols.OutlinedFilled.Content_paste,
-                                title = strings.inputAutoPaste,
-                                checked = current.autoPaste,
-                            ) { save(current.copy(autoPaste = it)) }
-                            MinusSwitchRow(
-                                index = 1,
-                                count = 3,
-                                icon = MaterialSymbols.OutlinedFilled.Keyboard_return,
-                                title = strings.inputAutoEnter,
-                                checked = current.autoPressEnter,
-                            ) { save(current.copy(autoPressEnter = it)) }
-                            MinusSwitchRow(
-                                index = 2,
-                                count = 3,
-                                icon = MaterialSymbols.OutlinedFilled.Mic,
-                                title = strings.inputVoiceSend,
-                                checked = current.voiceSendEnabled,
-                            ) { save(current.copy(voiceSendEnabled = it)) }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            strings.inputSettingsRemoteNote,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (failed) {
-                            Text(
-                                strings.inputSettingsFailed,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 6.dp),
+                    MinusGroupHeader(strings.inputMethod)
+                    Spacer(Modifier.height(8.dp))
+                    ConnectedChoiceGroup(
+                        options = listOf(
+                            MaterialSymbols.Outlined.Edit to strings.inputMethodType,
+                            MaterialSymbols.Outlined.Content_copy to
+                                strings.inputMethodClipboard,
+                        ),
+                        selectedIndex = if (current.method == "clipboard") 1 else 0,
+                        uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        onSelect = {
+                            save(current.copy(method = if (it == 1) "clipboard" else "type"))
+                        },
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    MinusGroupHeader(strings.inputPasteKey)
+                    Spacer(Modifier.height(8.dp))
+                    ConnectedChoiceGroup(
+                        options = listOf(
+                            MaterialSymbols.Outlined.Content_copy to "Ctrl+V",
+                            MaterialSymbols.Outlined.Content_copy to "Ctrl+Shift+V",
+                        ),
+                        selectedIndex = if (current.pasteKey.contains("shift", true)) 1 else 0,
+                        uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        onSelect = {
+                            save(
+                                current.copy(
+                                    pasteKey = if (it == 1) "ctrl+shift+v" else "ctrl+v",
+                                ),
                             )
-                        }
+                        },
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(
+                            ListItemDefaults.SegmentedGap,
+                        ),
+                    ) {
+                        MinusSwitchRow(
+                            index = 0,
+                            count = 3,
+                            icon = MaterialSymbols.OutlinedFilled.Content_paste,
+                            title = strings.inputAutoPaste,
+                            checked = current.autoPaste,
+                        ) { save(current.copy(autoPaste = it)) }
+                        MinusSwitchRow(
+                            index = 1,
+                            count = 3,
+                            icon = MaterialSymbols.OutlinedFilled.Keyboard_return,
+                            title = strings.inputAutoEnter,
+                            checked = current.autoPressEnter,
+                        ) { save(current.copy(autoPressEnter = it)) }
+                        MinusSwitchRow(
+                            index = 2,
+                            count = 3,
+                            icon = MaterialSymbols.OutlinedFilled.Mic,
+                            title = strings.inputVoiceSend,
+                            checked = current.voiceSendEnabled,
+                        ) { save(current.copy(voiceSendEnabled = it)) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        strings.inputSettingsRemoteNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (failed) {
+                        Text(
+                            strings.inputSettingsFailed,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(strings.done) }
-        },
-    )
+            Spacer(Modifier.height(20.dp))
+            LsexButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(strings.done) }
+        }
+    }
 }

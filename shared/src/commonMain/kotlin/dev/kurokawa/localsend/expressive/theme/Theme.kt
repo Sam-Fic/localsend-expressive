@@ -172,16 +172,19 @@ internal val LsexCornerCard = 36.dp
 internal val LsexCornerSeam = 4.dp
 
 /**
- * The fully-rounded pill a SELECTABLE control morphs into when selected.
+ * The fully-rounded pill radius reserved for single-row selectable
+ * controls, where "fully round" is a real pill.
  *
- * Only the bottom-nav / toolbar pills use it ([LsexNavToolbarItem] and
- * `PillNavItem`) — controls whose height is a single line, where "fully
- * round" is a real pill. A multi-line surface never takes it: a device
- * card is avatar row + chips, so a pill radius would be about twice the
- * height it needs and read as a runaway corner (Ernest, 2026-12-02).
- * Selection on a card is a color change; the card keeps
- * [LsexCornerCard]. Not a third tier: it is a transient/selected state,
- * never a resting surface.
+ * A multi-line surface never takes it: a device card is avatar row +
+ * content, so a pill radius would be about twice the height it needs
+ * and read as a runaway corner (Ernest, 2026-12-02). Selection on a
+ * card is a color change; the card keeps [LsexCornerCard]. Not a third
+ * tier: it is a transient/selected state, never a resting surface.
+ *
+ * Currently no surface uses it directly — bottom navigation uses the
+ * official `ShortNavigationBar` / `VerticalFloatingToolbar` — so this
+ * stays as the documented target should a single-row pill control come
+ * back.
  */
 internal val LsexSelectedPillCorner = 50.dp
 

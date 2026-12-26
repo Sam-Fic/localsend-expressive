@@ -19,7 +19,7 @@ import top.yukonga.miuix.kmp.nav.core.NavKey
  */
 @Serializable
 sealed interface AppRoute : NavKey {
-    /** The three tabs in their pager, with the floating nav bar. */
+    /** The main tabs in their pager, with the floating nav bar. */
     @Serializable
     data object Root : AppRoute
 
@@ -30,13 +30,6 @@ sealed interface AppRoute : NavKey {
     /** The full-screen content picker behind "add files". */
     @Serializable
     data object Picker : AppRoute
-
-    /**
-     * Phone-only input page: text typed (or dictated) here is sent straight
-     * to the PC's input-from-web server, which does the keystroke injection.
-     */
-    @Serializable
-    data object Input : AppRoute
 }
 
 /**

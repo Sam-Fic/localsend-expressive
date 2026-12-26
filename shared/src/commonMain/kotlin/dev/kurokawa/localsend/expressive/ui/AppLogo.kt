@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
  * gradients in Google's construction — the SAME geometry and
  * gradients as the launcher icon (ic_launcher_foreground), kept in
  * 108-unit icon space and scaled to whatever size it is given.
- * Used by the splash; the launcher uses the vector form.
+ * Used in the app header; the launcher uses the vector form.
  */
 private class LogoElement(
     val pathData: String,

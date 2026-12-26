@@ -146,6 +146,8 @@ data class AppSettings(
     val showHiddenFiles: Boolean = false,
     /** The first-run swipe-hint tour has been seen (or dismissed). */
     val tourSeen: Boolean = false,
+    /** Home: whether the History section is expanded (remembered across launches). */
+    val historyExpanded: Boolean = true,
     /**
      * Which main tab the app lands on at launch: "home" or "send"
      * (the Share tab is labelled "Send" in the UI). "home" is the default.

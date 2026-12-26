@@ -277,6 +277,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import dev.kurokawa.localsend.expressive.platform.BrowserItem
 import dev.kurokawa.localsend.expressive.platform.BrowserThumbnail
 import dev.kurokawa.localsend.expressive.platform.MediaKind
@@ -332,6 +333,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.round
 
 internal enum class MainTab { Home, Share, Input, Settings }
 
@@ -368,6 +370,7 @@ fun AppRoot(controller: LocalSendController) {
                 // this only decides a genuinely fresh launch.
                 val startupTab = when (settings.startupPage) {
                     "send" -> MainTab.Share
+                    "input" -> MainTab.Input
                     else -> MainTab.Home
                 }
                 // NO in-app splash (v0.13.2, user request): the animated
@@ -2397,7 +2400,8 @@ private fun FilterMenuButton(
 ) {
     val strings = LocalStrings.current
     var open by remember { mutableStateOf(false) }
-    Box {
+    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
+    Box(modifier = Modifier.trackPressPosition { anchorOffset = it.round() }) {
         LsexIconButton(onClick = { open = true }) {
             Icon(MaterialSymbols.Outlined.Filter_alt, contentDescription = strings.filter)
         }
@@ -2407,6 +2411,7 @@ private fun FilterMenuButton(
         LsexMenuPopup(
             expanded = open,
             onDismissRequest = { open = false },
+            anchorOffset = anchorOffset,
         ) {
             LsexMenuGroup {
                 options.forEachIndexed { index, label ->
@@ -2449,17 +2454,19 @@ private fun SortMenuButton(
 ) {
     val strings = LocalStrings.current
     var open by remember { mutableStateOf(false) }
+    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
     val hasFolderToggle = onlyThisFolder != null && onOnlyThisFolder != null
     // One flat list of entries so the library can hand out the right
     // corner geometry to each row (leading / middle / trailing).
     val entryCount = BrowseSort.entries.size + 1 + (if (hasFolderToggle) 1 else 0)
-    Box {
+    Box(modifier = Modifier.trackPressPosition { anchorOffset = it.round() }) {
         LsexIconButton(onClick = { open = true }) {
             Icon(MaterialSymbols.Outlined.Sort, contentDescription = strings.sort)
         }
         LsexMenuPopup(
             expanded = open,
             onDismissRequest = { open = false },
+            anchorOffset = anchorOffset,
         ) {
             LsexMenuGroup {
                 BrowseSort.entries.forEachIndexed { index, mode ->
@@ -3799,7 +3806,7 @@ private fun DeviceCard(
     val content = lerp(scheme.onSurface, scheme.onTertiary, selectedProgress)
     val subdued = lerp(
         scheme.onSurfaceVariant,
-        scheme.onTertiary.copy(alpha = 0.85f),
+        scheme.onTertiary,
         selectedProgress,
     )
     // Ernest's mockup, measured from his Share design (2026-11-13):
@@ -3889,7 +3896,7 @@ private fun DeviceCard(
                     if (isFavorite) MaterialSymbols.OutlinedFilled.Star else MaterialSymbols.Outlined.Star,
                     contentDescription = strings.favorite,
                     tint = if (isFavorite) {
-                        lerp(scheme.tertiary, scheme.onTertiary.copy(alpha = 0.85f), selectedProgress)
+                        lerp(scheme.tertiary, scheme.onTertiary, selectedProgress)
                     } else {
                         subdued
                     },
@@ -5008,7 +5015,18 @@ private fun MinusPickerRow(
     onSelect: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
+    // Long pickers (the language list has ~50 entries) scroll inside the
+    // bubble; cap the bubble at half the window so it never runs off-screen.
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    val maxMenuHeight = if (windowHeightPx > 0) {
+        with(LocalDensity.current) {
+            (windowHeightPx * 0.5f).toDp().coerceIn(240.dp, 480.dp)
+        }
+    } else {
+        420.dp
+    }
+    Box(modifier = Modifier.trackPressPosition { anchorOffset = it.round() }) {
         MinusNavRow(
             shape = minusGroupShape(index = index, count = count),
             icon = icon,
@@ -5020,8 +5038,10 @@ private fun MinusPickerRow(
         LsexMenuPopup(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            anchorOffset = anchorOffset,
+            maxHeight = maxMenuHeight,
         ) {
-            LsexMenuGroup {
+            LsexMenuGroup(scrollable = true) {
                 options.forEachIndexed { optionIndex, (optionValue, label) ->
                     LsexMenuItem(
                         text = label,
@@ -5232,7 +5252,7 @@ private fun MinusThemeModeGroup(
 }
 /** Where LSEx releases live — the link the Share page hands out. */
 private const val LSEX_RELEASES_URL =
-    "https://github.com/kurokawaerne/localsend-expressive/releases"
+    "https://github.com/Sam-Fic/localsend-expressive/releases"
 
 /**
  * How far a scrolling page has to end above the viewport bottom.
@@ -5438,6 +5458,7 @@ internal fun SettingsScreen(
     val startupPageOptions = listOf(
         "home" to strings.home,
         "send" to strings.send,
+        "input" to strings.inputTab,
     )
     // Every language the official LocalSend ships (UiStrings.kt).
     val languageOptions = listOf("system" to strings.languageSystem) + UiLanguageOptions
@@ -5841,21 +5862,16 @@ internal fun SettingsScreen(
                                 // a STATIC row (not clickable), so it goes
                                 // through LsexSegmentedItem's no-interaction
                                 // path (`onClick = null`) — NOT a bare Surface
-                                // tile — so its leading chip inset, content
-                                // padding, row height and group-position
-                                // corners match the clickable rows around it.
+                                // tile — so its content padding, row height and
+                                // group-position corners match the clickable
+                                // rows around it. No leading icon: the theme
+                                // controls take the full row width.
                                 LsexSegmentedItem(
                                     index = 0,
                                     count = 1,
                                     modifier = Modifier.fillMaxWidth(),
                                     shapesOverride = minusRowShapes(resting = shape),
                                     onClick = null,
-                                    leading = {
-                                        MinusLeadingIcon(
-                                            MaterialSymbols.OutlinedFilled.Palette,
-                                            false,
-                                        )
-                                    },
                                 ) {
                                     Column(
                                         Modifier.padding(top = 16.dp, bottom = 16.dp),
@@ -8274,6 +8290,7 @@ internal fun ShareScreen(
     var selectionExpanded by rememberSaveable { mutableStateOf(true) }
     var confirmClearSelection by remember { mutableStateOf(false) }
     var sendMenuOpen by remember { mutableStateOf(false) }
+    var sendMenuAnchor by remember { mutableStateOf(IntOffset.Zero) }
     val clipboard = rememberClipboardText()
 
     LaunchedEffect(Unit) { controller.refreshDiscovery() }
@@ -8497,7 +8514,7 @@ internal fun ShareScreen(
                 // The official expressive SplitButton: leading = Send,
                 // trailing = a toggle whose chevron spins as its menu
                 // opens and whose shape morphs to a full pill.
-                Box {
+                Box(modifier = Modifier.trackPressPosition { sendMenuAnchor = it.round() }) {
                     SplitButtonLayout(
                         leadingButton = {
                             SplitButtonDefaults.LeadingButton(
@@ -8530,6 +8547,7 @@ internal fun ShareScreen(
                     LsexMenuPopup(
                         expanded = sendMenuOpen,
                         onDismissRequest = { sendMenuOpen = false },
+                        anchorOffset = sendMenuAnchor,
                     ) {
                         LsexMenuGroup {
                             LsexMenuItem(

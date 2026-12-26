@@ -15,6 +15,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
@@ -32,8 +36,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -55,6 +62,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -66,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -285,30 +294,52 @@ private fun lsexMenuGroupPadding(): PaddingValues {
  * `tertiaryContainer`, which is too loud for the dense menus in this
  * app.
  *
- * The official group puts the caller's `modifier` on the inner Column,
- * so a scrolling menu keeps its rounded background intact — that is why
- * this wrapper exists instead of a plain `DropdownMenuGroup` call.
+ * [scrollable] is for long menus (e.g. the language picker): the
+ * official group's modifier sits on its outer Surface, so scrolling
+ * there would scroll the rounded background too. The scrollable path
+ * keeps the same Surface config outside and puts `verticalScroll` on
+ * the inner Column, so the 36dp bubble stays intact while the items
+ * scroll.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LsexMenuGroup(
     modifier: Modifier = Modifier,
+    scrollable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    DropdownMenuGroup(
-        shapes = MenuDefaults.groupShapes(
-            shape = RoundedCornerShape(LsexMenuContainerCorner),
-            // The library's inactive shape is 8dp smaller than the
-            // active one (16dp -> 8dp); the same step, on the app's
-            // scale. NOTE: this is a pressed/unpressed state delta, not
-            // a nested inset, so lsexInnerCorner does not apply here.
-            inactiveShape = RoundedCornerShape(LsexMenuContainerCorner - 8.dp),
-        ),
+    if (!scrollable) {
+        DropdownMenuGroup(
+            shapes = MenuDefaults.groupShapes(
+                shape = RoundedCornerShape(LsexMenuContainerCorner),
+                // The library's inactive shape is 8dp smaller than the
+                // active one (16dp -> 8dp); the same step, on the app's
+                // scale. NOTE: this is a pressed/unpressed state delta, not
+                // a nested inset, so lsexInnerCorner does not apply here.
+                inactiveShape = RoundedCornerShape(LsexMenuContainerCorner - 8.dp),
+            ),
+            modifier = modifier,
+            containerColor = MenuDefaults.groupStandardContainerColor,
+            contentPadding = lsexMenuGroupPadding(),
+            content = content,
+        )
+        return
+    }
+    Surface(
         modifier = modifier,
-        containerColor = MenuDefaults.groupStandardContainerColor,
-        contentPadding = lsexMenuGroupPadding(),
-        content = content,
-    )
+        shape = RoundedCornerShape(LsexMenuContainerCorner),
+        color = MenuDefaults.groupStandardContainerColor,
+        // Official MenuDefaults.TonalElevation / ShadowElevation (0dp / 3dp).
+        tonalElevation = 0.dp,
+        shadowElevation = 3.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(lsexMenuGroupPadding())
+                .verticalScroll(rememberScrollState()),
+            content = content,
+        )
+    }
 }
 
 /** A divider between menu sections, with the official menu padding. */
@@ -367,11 +398,33 @@ private val LsexMenuMinWidth: Dp = 140.dp
 private val LsexMenuMaxWidth: Dp = 280.dp
 
 /**
+ * Records where the finger went down so [LsexMenuPopup] can anchor its
+ * bubble at the tap point (same behaviour as ETA's `trackPressPosition`
+ * / KernelSU's `OffsetAnchoredExpressiveMenu`), instead of always
+ * opening from the anchor's top-start corner.
+ *
+ * Apply it to the anchor's wrapper Box:
+ * `Box(Modifier.trackPressPosition { anchorOffset = it.round() }) { … }`.
+ */
+fun Modifier.trackPressPosition(onPress: (Offset) -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        onPress(down.position)
+    }
+}
+
+/**
  * The official MD3 Expressive menu popup.
  *
  * The library's `DropdownMenuPopup` has no platform-default width, so
  * the bubble is exactly as wide as its content. The min/max width
  * constraints below restore a sane bubble size.
+ *
+ * [anchorOffset] is the press position inside the anchor's Box (record
+ * it with [trackPressPosition]). The popup's anchor node is moved to
+ * that offset inside a zero-size layout, so the bubble opens from where
+ * the finger landed and the library's position provider still handles
+ * flipping / edge clamping.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -379,17 +432,27 @@ fun LsexMenuPopup(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    anchorOffset: IntOffset = IntOffset.Zero,
     maxHeight: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    DropdownMenuPopup(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        modifier = modifier
-            .widthIn(min = LsexMenuMinWidth, max = LsexMenuMaxWidth)
-            .then(maxHeight?.let { height -> Modifier.heightIn(max = height) } ?: Modifier),
-        content = content,
-    )
+    Box(
+        modifier = Modifier.layout { measurable, _ ->
+            val placeable = measurable.measure(Constraints())
+            layout(0, 0) {
+                placeable.place(anchorOffset.x, anchorOffset.y)
+            }
+        },
+    ) {
+        DropdownMenuPopup(
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            modifier = modifier
+                .widthIn(min = LsexMenuMinWidth, max = LsexMenuMaxWidth)
+                .then(maxHeight?.let { height -> Modifier.heightIn(max = height) } ?: Modifier),
+            content = content,
+        )
+    }
 }
 
 /**

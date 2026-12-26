@@ -283,7 +283,7 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 | `LsexIconButton` | 官方 expressive icon button，shapes 走 `IconButtonDefaults.shapes()` |
 | `LsexSegmentedItem` | **本应用列表行**，包 `SegmentedListItem`，按 index/count 给组位置形状，按 leading 有无切 content padding |
 | `LsexListTile` | 文本 slot 便捷封装（headline + supporting） |
-| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` / `LsexMenuDivider` | 菜单。气泡 36dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 32dp（同心），项间缝 12dp |
+| `LsexMenuGroup` / `LsexMenuPopup` / `LsexMenuItem` / `LsexMenuDivider` | 菜单。气泡 36dp（`LsexMenuContainerCorner`），项 inset 4dp → 项外角 32dp（同心），项间缝 12dp；`LsexMenuPopup` 支持 `anchorOffset`，气泡从按下位置展开 |
 | `LsexExpandableSection` | 可展开分组，自带高度动画 |
 | `LsexPinnedTopBar` / `LsexPageHeader` / `LsexPageTitle` | 根页顶栏 / 页头 / 页标题 |
 | `LsexSubPageScaffold` / `LsexTopBarBackButton` | 整屏子页骨架：官方 `LargeFlexibleTopAppBar` 大号可折叠标题（展开 `displaySmall`）+ 圆形底板返回按钮（`surfaceContainerHighest` / `onSurfaceVariant`） |
@@ -317,7 +317,8 @@ val dividerAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(200))
 3. 菜单宽度由 `LsexMenuPopup` 统一约束 140–280dp，调用点不重复 `widthIn`。
 4. 选择器行（`MinusPickerRow`）行尾显示当前值：`labelLarge` + `tertiary` + 单行省略；点击弹出气泡菜单，当前项带勾选。
 5. 多段菜单用 `LsexMenuDivider` 分段，不拆成多个气泡组。
-6. 菜单锚点沿用现有 `Box { 锚点; LsexMenuPopup }` 写法（弹层锚在锚点下方），保持全应用一致。
+6. **菜单从手指按下位置展开**（同 ETA 的 `EtaOffsetAnchoredMenu`）：锚点 `Box` 加 `Modifier.trackPressPosition { anchorOffset = it.round() }`，把 `anchorOffset` 传给 `LsexMenuPopup`；气泡由库的位置提供者处理翻转与边缘夹取。新增菜单一律沿用这套写法。
+7. **长菜单必须能滚**：选项多的菜单（如语言选择器）用 `LsexMenuGroup(scrollable = true)` + `LsexMenuPopup(maxHeight = …)`；滚动挂在内层 Column，36dp 气泡背景保持完整不跟着滚。`maxHeight` 取窗口高度的一半左右（夹在 240–480dp）。
 
 ### 5.6 对话框、底部面板与导航
 

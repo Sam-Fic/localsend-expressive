@@ -149,8 +149,9 @@ data class AppSettings(
     /** Home: whether the History section is expanded (remembered across launches). */
     val historyExpanded: Boolean = true,
     /**
-     * Which main tab the app lands on at launch: "home" or "send"
-     * (the Share tab is labelled "Send" in the UI). "home" is the default.
+     * Which main tab the app lands on at launch: "home", "send"
+     * (the Share tab is labelled "Send" in the UI) or "input".
+     * "home" is the default.
      */
     val startupPage: String = "home",
 )
